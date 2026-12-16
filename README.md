@@ -31,8 +31,10 @@ open-ouk-chaktrang/
 ├── src/
 │   └── index.js            # Cloudflare Worker (API, AI proxy, Ouk Chaktrang tactical engine, HTMLRewriter)
 ├── public/
-│   ├── index.html          # Standalone 3D Khmer Chess client
-│   └── admin.html          # Admin dashboard
+│   ├── assets/
+│   │   └── ouk-chaktrang.glb  # 3D Ouk Chaktrang board & carved Honey/Rosewood piece models (glTF binary)
+│   ├── index.html             # 3D Khmer Chess web client
+│   └── admin.html             # Admin dashboard
 ├── schema.sql              # Cloudflare D1 database schema
 ├── wrangler.example.jsonc  # Example Wrangler configuration (copy to wrangler.jsonc)
 ├── .dev.vars.example       # Example local secrets (copy to .dev.vars)
