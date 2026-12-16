@@ -1,0 +1,1804 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// src/index.ts
+var ALLOWED_BYOK_HOSTS = /* @__PURE__ */ new Set([
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "api.deepseek.com",
+  "api.kie.ai",
+  "gateway.rayucode.com"
+]);
+var BYOK_PROVIDERS = {
+  khmer_credits: { id: "khmer_credits", label: "Khmer Chess Credits", base_url: "", kind: "khmer_credits", needs_key: true },
+  deepseek: { id: "deepseek", label: "DeepSeek (BYOK)", base_url: "https://api.deepseek.com/v1", kind: "openai", needs_key: true },
+  kie: { id: "kie", label: "Kie.ai Market (BYOK)", base_url: "https://api.kie.ai", kind: "kie", needs_key: true },
+  openai: { id: "openai", label: "OpenAI / Codex (BYOK)", base_url: "https://api.openai.com/v1", kind: "openai", needs_key: true },
+  anthropic: { id: "anthropic", label: "Anthropic Claude (BYOK)", base_url: "https://api.anthropic.com/v1", kind: "anthropic", needs_key: true },
+  gemini: { id: "gemini", label: "Google Gemini (BYOK)", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", kind: "openai", needs_key: true },
+  rayu: { id: "rayu", label: "Rayu Gateway (BYOK)", base_url: "https://gateway.rayucode.com/v1", kind: "openai", needs_key: true }
+};
+var KIE_MODELS = [
+  "deepseek-v4-1-flash",
+  "deepseek-v4-pro",
+  "gpt-5-2",
+  "gpt-6-2-sol",
+  "gpt-6-2-astra",
+  "claude-sonnet-4-5",
+  "claude-haiku-4-5",
+  "gemini-4-carbon-openai",
+  "gemini-4-hydrogen-openai",
+  "gemini-4-neon-openai",
+  "gemini-3-pro",
+  "gemini-3-1-pro",
+  "gemini-3-6-flash-openai",
+  "gemini-2.5-pro",
+  "gemini-2.5-flash"
+];
+var DEFAULT_KIE_PRICE_BOOK = {
+  "deepseek-v4-1-flash": [0.12, 25e-4, 0.475],
+  "kie/deepseek-v4-1-flash": [0.12, 25e-4, 0.475],
+  "kie/deepseek-v4-pro": [0.55, 0.14, 2],
+  "deepseek/deepseek-v4-flash": [0.12, 3e-3, 0.48],
+  "deepseek/deepseek-chat": [0.27, 0.07, 1.1],
+  "deepseek/deepseek-v4-pro": [0.55, 0.14, 2],
+  "deepseek/deepseek-reasoner": [0.55, 0.14, 2.19]
+};
+var PROVIDER_KEY_FIELDS = ["kie_api_key", "deepseek_api_key", "openai_api_key", "anthropic_api_key", "gemini_api_key"];
+function nowIso() {
+  return (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+__name(nowIso, "nowIso");
+function nowSec() {
+  return Math.floor(Date.now() / 1e3);
+}
+__name(nowSec, "nowSec");
+function jsonResp(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+__name(jsonResp, "jsonResp");
+function htmlResp(html, status = 200) {
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+__name(htmlResp, "htmlResp");
+function clientIp(req) {
+  return req.headers.get("CF-Connecting-IP") || (req.headers.get("X-Forwarded-For") || "").split(",")[0].trim() || "unknown";
+}
+__name(clientIp, "clientIp");
+function randomHex(byteLen) {
+  const arr = new Uint8Array(byteLen);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(randomHex, "randomHex");
+function toBase64Url(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+__name(toBase64Url, "toBase64Url");
+function randomToken(byteLen) {
+  const arr = new Uint8Array(byteLen);
+  crypto.getRandomValues(arr);
+  return toBase64Url(arr);
+}
+__name(randomToken, "randomToken");
+async function sha256Base64Url(input) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return toBase64Url(new Uint8Array(digest));
+}
+__name(sha256Base64Url, "sha256Base64Url");
+function timingSafeEqualStr(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+__name(timingSafeEqualStr, "timingSafeEqualStr");
+async function hashPassword(password) {
+  const salt = randomHex(16);
+  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 1e5, hash: "SHA-256" },
+    keyMat,
+    256
+  );
+  const dk = Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `pbkdf2_100k$${salt}$${dk}`;
+}
+__name(hashPassword, "hashPassword");
+async function verifyPassword(password, stored) {
+  try {
+    const parts = stored.split("$");
+    if (parts.length !== 3) return false;
+    const [scheme, salt, dk] = parts;
+    const iters = scheme === "pbkdf2_100k" ? 1e5 : 12e4;
+    if (iters > 1e5) return false;
+    const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: iters, hash: "SHA-256" },
+      keyMat,
+      256
+    );
+    const test = Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
+    return timingSafeEqualStr(test, dk);
+  } catch {
+    return false;
+  }
+}
+__name(verifyPassword, "verifyPassword");
+function maskKey(val) {
+  if (!val) return "";
+  return val.length >= 10 ? `${val.slice(0, 4)}\u2026${val.slice(-4)}` : "configured";
+}
+__name(maskKey, "maskKey");
+function adminEmailSet(env) {
+  const raw = env.KC_ADMIN_EMAILS || "";
+  return new Set(raw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
+}
+__name(adminEmailSet, "adminEmailSet");
+function isSuperAdmin(u, env) {
+  if (!u) return false;
+  const email = String(u.email || "").trim().toLowerCase();
+  return adminEmailSet(env).has(email);
+}
+__name(isSuperAdmin, "isSuperAdmin");
+async function getSettings(db, env) {
+  const res = await db.prepare("SELECT key, value FROM system_settings").all();
+  const rows = {};
+  for (const r of res.results || []) rows[r.key] = r.value;
+  const kieKey = (rows.kie_api_key || env.KC_KIE_API_KEY || "").trim();
+  const dsKey = (rows.deepseek_api_key || env.KC_DEEPSEEK_API_KEY || "").trim();
+  const oaKey = (rows.openai_api_key || env.KC_OPENAI_API_KEY || "").trim();
+  const anKey = (rows.anthropic_api_key || env.KC_ANTHROPIC_API_KEY || "").trim();
+  const gmKey = (rows.gemini_api_key || env.KC_GEMINI_API_KEY || "").trim();
+  const defLockMin = Math.max(1, Math.floor(Number(env.KC_LOCKOUT_SECONDS || "900") / 60));
+  return {
+    credits_per_usd: Math.max(1, Math.floor(Number(rows.credits_per_usd || env.KC_CREDITS_PER_USD || "10000"))),
+    platform_fee_pct: Math.max(0, Number(rows.platform_fee_pct || env.KC_PLATFORM_FEE_PCT || "15.0")),
+    starter_credits: Math.max(0, Math.floor(Number(rows.starter_credits || env.KC_STARTER_CREDITS || "0"))),
+    max_login_attempts: Math.max(1, Math.floor(Number(rows.max_login_attempts || env.KC_MAX_LOGIN_ATTEMPTS || "5"))),
+    lockout_minutes: Math.max(1, Math.floor(Number(rows.lockout_minutes || defLockMin))),
+    has_kie_key: Boolean(kieKey),
+    kie_key_hint: maskKey(kieKey),
+    has_deepseek_key: Boolean(dsKey),
+    deepseek_key_hint: maskKey(dsKey),
+    has_openai_key: Boolean(oaKey),
+    openai_key_hint: maskKey(oaKey),
+    has_anthropic_key: Boolean(anKey),
+    anthropic_key_hint: maskKey(anKey),
+    has_gemini_key: Boolean(gmKey),
+    gemini_key_hint: maskKey(gmKey)
+  };
+}
+__name(getSettings, "getSettings");
+async function getProviderKey(db, keyName, fallback = "") {
+  const row = await db.prepare("SELECT value FROM system_settings WHERE key = ?").bind(keyName).first();
+  const val = row?.value ? String(row.value).trim() : "";
+  return val || fallback;
+}
+__name(getProviderKey, "getProviderKey");
+async function getUserByTokenOrKey(db, token, kcKey) {
+  if (token) {
+    const row = await db.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?").bind(token, nowSec()).first();
+    if (row) return row;
+  }
+  if (kcKey) {
+    const row = await db.prepare("SELECT * FROM users WHERE api_key = ?").bind(kcKey).first();
+    if (row) return row;
+  }
+  return null;
+}
+__name(getUserByTokenOrKey, "getUserByTokenOrKey");
+async function createSession(db, userId) {
+  const tok = randomToken(32);
+  const exp = nowSec() + 86400 * 30;
+  await db.prepare("INSERT INTO sessions(token, user_id, expires_at) VALUES(?,?,?)").bind(tok, userId, exp).run();
+  return tok;
+}
+__name(createSession, "createSession");
+async function checkAdmin(req, db, env) {
+  const tok = (req.headers.get("X-Session-Token") || "").trim();
+  if (tok) {
+    const u = await getUserByTokenOrKey(db, tok, "");
+    if (u && (u.auth_provider || "") === "google" && isSuperAdmin(u, env)) return true;
+  }
+  if ((env.KC_ADMIN_PASSWORD_ENABLED || "0").trim() === "1" && (env.KC_ADMIN_PASSWORD || "").trim()) {
+    const pw = (req.headers.get("X-Admin-Password") || "").trim();
+    if (pw && timingSafeEqualStr(pw, env.KC_ADMIN_PASSWORD.trim())) return true;
+  }
+  return false;
+}
+__name(checkAdmin, "checkAdmin");
+async function checkLockout(db, bucket) {
+  const row = await db.prepare("SELECT fail_count, locked_until FROM login_attempts WHERE bucket = ?").bind(bucket).first();
+  if (!row) return [false, 0];
+  const now = nowSec();
+  const lu = Number(row.locked_until || 0);
+  if (lu > now) return [true, lu - now];
+  if (lu > 0 && lu <= now) {
+    await db.prepare("DELETE FROM login_attempts WHERE bucket = ?").bind(bucket).run();
+  }
+  return [false, 0];
+}
+__name(checkLockout, "checkLockout");
+async function recordLoginFailure(db, env, bucket) {
+  const st = await getSettings(db, env);
+  const maxAtt = st.max_login_attempts;
+  const lockSec = st.lockout_minutes * 60;
+  const now = nowSec();
+  const row = await db.prepare("SELECT fail_count, locked_until FROM login_attempts WHERE bucket = ?").bind(bucket).first();
+  let count = 0;
+  if (row && !(Number(row.locked_until || 0) > 0 && Number(row.locked_until) <= now)) {
+    count = Number(row.fail_count || 0);
+  }
+  count += 1;
+  const locked = count >= maxAtt;
+  const lockedUntil = locked ? now + lockSec : 0;
+  await db.prepare("INSERT INTO login_attempts(bucket, fail_count, locked_until) VALUES(?,?,?) ON CONFLICT(bucket) DO UPDATE SET fail_count=excluded.fail_count, locked_until=excluded.locked_until").bind(bucket, count, lockedUntil).run();
+  return [Math.max(0, maxAtt - count), locked];
+}
+__name(recordLoginFailure, "recordLoginFailure");
+async function clearLoginFailures(db, bucket) {
+  await db.prepare("DELETE FROM login_attempts WHERE bucket = ?").bind(bucket).run();
+}
+__name(clearLoginFailures, "clearLoginFailures");
+async function getEnabledModels(db, env) {
+  const cntRow = await db.prepare("SELECT COUNT(*) AS cnt FROM price_book").first();
+  if ((cntRow?.cnt || 0) > 0) {
+    const res = await db.prepare(
+      "SELECT model FROM price_book WHERE is_enabled = 1 ORDER BY CASE WHEN model IN ('deepseek-v4-1-flash','kie/deepseek-v4-1-flash') THEN 0 ELSE 1 END, model ASC"
+    ).all();
+    return (res.results || []).map((r) => r.model).filter(Boolean);
+  }
+  return (env.KC_ALLOWED_MODELS || "deepseek/deepseek-chat,deepseek/deepseek-v4-flash,deepseek/deepseek-v4-pro,deepseek/deepseek-reasoner").split(",").map((m) => m.trim()).filter(Boolean);
+}
+__name(getEnabledModels, "getEnabledModels");
+function estimatePromptTokens(reqPayload) {
+  try {
+    const raw = JSON.stringify(reqPayload?.messages || reqPayload?.input || reqPayload || "");
+    return Math.max(1, Math.ceil(raw.length / 4));
+  } catch {
+    return 16;
+  }
+}
+__name(estimatePromptTokens, "estimatePromptTokens");
+function extractTokenUsage(parsed, reqPayload) {
+  const usage = parsed?.usage;
+  if (usage && typeof usage === "object") {
+    const pTok = Number(usage.prompt_tokens || usage.input_tokens || 0);
+    const cTok = Number(usage.completion_tokens || usage.output_tokens || 0);
+    const details = usage.prompt_tokens_details || usage.input_tokens_details || {};
+    const cached = Number(details?.cached_tokens || usage.prompt_cache_hit_tokens || 0);
+    if (pTok > 0 || cTok > 0) {
+      return [pTok, Math.min(cached, pTok), cTok, "usage"];
+    }
+  }
+  const estIn = estimatePromptTokens(reqPayload);
+  let replyTxt = "";
+  try {
+    const msg = parsed?.choices?.[0]?.message;
+    replyTxt = String(msg?.content || "") + String(msg?.reasoning_content || "");
+  } catch {
+  }
+  const estOut = replyTxt ? Math.max(1, Math.ceil(replyTxt.length / 4)) : 32;
+  return [estIn, 0, estOut, "est"];
+}
+__name(extractTokenUsage, "extractTokenUsage");
+async function calculateCreditCost(db, env, model, promptTokens, cachedTokens, completionTokens) {
+  const st = await getSettings(db, env);
+  const creditsPerUsd = st.credits_per_usd;
+  const row = await db.prepare("SELECT input_per_1m, cached_input_per_1m, output_per_1m, fee_pct FROM price_book WHERE model = ?").bind(model).first();
+  const fallback = DEFAULT_KIE_PRICE_BOOK[model] || DEFAULT_KIE_PRICE_BOOK["deepseek/deepseek-v4-pro"];
+  const pIn = row ? Number(row.input_per_1m) : fallback[0];
+  const pCached = row ? Number(row.cached_input_per_1m) : fallback[1];
+  const pOut = row ? Number(row.output_per_1m) : fallback[2];
+  const feePct = row ? Number(row.fee_pct) : Number(env.KC_PLATFORM_FEE_PCT || "15.0");
+  const uncachedIn = Math.max(0, promptTokens - cachedTokens);
+  const baseUsd = (uncachedIn * pIn + cachedTokens * pCached + completionTokens * pOut) / 1e6;
+  const feeUsd = baseUsd * (feePct / 100);
+  const totalUsd = baseUsd + feeUsd;
+  const creditsUsed = Math.max(1, Math.ceil(totalUsd * creditsPerUsd));
+  return {
+    prompt_tokens: promptTokens,
+    cached_tokens: cachedTokens,
+    completion_tokens: completionTokens,
+    input_per_1m: pIn,
+    cached_input_per_1m: pCached,
+    output_per_1m: pOut,
+    fee_pct: feePct,
+    base_cost_usd: Number(baseUsd.toFixed(8)),
+    fee_usd: Number(feeUsd.toFixed(8)),
+    total_cost_usd: Number(totalUsd.toFixed(8)),
+    credits_used: creditsUsed
+  };
+}
+__name(calculateCreditCost, "calculateCreditCost");
+function parseUpstreamResponse(rawResp) {
+  try {
+    return JSON.parse(rawResp);
+  } catch {
+    if (rawResp.includes("data:")) {
+      const parts = [];
+      let completedResp = null;
+      for (const line of rawResp.split(/\r?\n/)) {
+        const s = line.trim();
+        if (!s.startsWith("data:")) continue;
+        const chunk = s.slice(5).trim();
+        if (!chunk || chunk === "[DONE]") continue;
+        try {
+          const cj = JSON.parse(chunk);
+          if (cj?.type === "response.completed" && cj?.response && typeof cj.response === "object") {
+            completedResp = cj.response;
+          } else if (cj?.type === "response.output_text.delta" && cj?.delta) {
+            parts.push(String(cj.delta));
+          } else {
+            const c = cj?.choices?.[0]?.delta?.content;
+            if (c) parts.push(String(c));
+          }
+        } catch {
+        }
+      }
+      if (completedResp) return completedResp;
+      if (parts.length) return { choices: [{ message: { role: "assistant", content: parts.join("") } }] };
+    }
+    return { raw: rawResp };
+  }
+}
+__name(parseUpstreamResponse, "parseUpstreamResponse");
+function extractKieResponse(rawObj) {
+  if (rawObj.choices) return rawObj;
+  let txt = String(rawObj.output_text || "").trim();
+  if (!txt && Array.isArray(rawObj.output)) {
+    const parts = [];
+    for (const item of rawObj.output) {
+      if (!item || typeof item !== "object" || item.type === "reasoning") continue;
+      for (const c of item.content || []) {
+        if (c && typeof c === "object" && c.type !== "reasoning_text" && c.text) {
+          parts.push(String(c.text));
+        }
+      }
+    }
+    txt = parts.join("").trim();
+  }
+  const usage = rawObj.usage && typeof rawObj.usage === "object" ? rawObj.usage : {};
+  return {
+    choices: [{ message: { role: "assistant", content: txt } }],
+    usage: {
+      prompt_tokens: Number(usage.input_tokens || usage.prompt_tokens || 0),
+      completion_tokens: Number(usage.output_tokens || usage.completion_tokens || 0),
+      prompt_tokens_details: usage.input_tokens_details || usage.prompt_tokens_details || {}
+    }
+  };
+}
+__name(extractKieResponse, "extractKieResponse");
+async function callUpstreamModel(db, env, model, reqPayload) {
+  const pbRow = await db.prepare("SELECT source FROM price_book WHERE model = ?").bind(model).first();
+  const pbSource = (pbRow?.source || "").trim().toLowerCase();
+  const isKie = model.startsWith("kie/") || !model.includes("/") || pbSource === "kie.ai";
+  if (isKie) {
+    const kieKey = await getProviderKey(db, "kie_api_key", (env.KC_KIE_API_KEY || "").trim());
+    if (!kieKey) throw new Error("Kie.ai API key is not configured \u2014 add it in Admin \u2192 Settings.");
+    const slug = model.startsWith("kie/") ? model.slice(4) : model;
+    const msgs = reqPayload?.messages || [{ role: "user", content: "Reply OK" }];
+    const kieBody = { model: slug, input: msgs, stream: false };
+    const eff = String(reqPayload?.reasoning_effort || "").trim().toLowerCase();
+    if (["none", "minimal", "low", "medium", "high"].includes(eff)) {
+      kieBody.reasoning = { effort: eff };
+    } else if (slug.startsWith("deepseek")) {
+      kieBody.reasoning = { effort: "none" };
+    }
+    if (!slug.startsWith("deepseek")) {
+      if (reqPayload?.max_tokens) kieBody.max_output_tokens = Number(reqPayload.max_tokens);
+      if ("temperature" in (reqPayload || {})) kieBody.temperature = reqPayload.temperature;
+    }
+    const resp = await fetch("https://api.kie.ai/openai/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${kieKey}`,
+        "User-Agent": "KhmerChess3D/1.0"
+      },
+      body: JSON.stringify(kieBody)
+    });
+    const rawResp = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+    const parsed = parseUpstreamResponse(rawResp);
+    if (parsed?.code && parsed.code !== 200 && !parsed.choices && !parsed.output && !parsed.output_text) {
+      throw new Error(String(parsed.msg || parsed.message || `Kie.ai error ${parsed.code}`));
+    }
+    return [resp.status, extractKieResponse(parsed)];
+  }
+  const dsKey = await getProviderKey(db, "deepseek_api_key", (env.KC_DEEPSEEK_API_KEY || "").trim());
+  const oaKey = await getProviderKey(db, "openai_api_key", (env.KC_OPENAI_API_KEY || "").trim());
+  const gmKey = await getProviderKey(db, "gemini_api_key", (env.KC_GEMINI_API_KEY || "").trim());
+  const anKey = await getProviderKey(db, "anthropic_api_key", (env.KC_ANTHROPIC_API_KEY || "").trim());
+  let directOai = null;
+  if (model.startsWith("deepseek/") && dsKey) {
+    directOai = ["https://api.deepseek.com/v1/chat/completions", dsKey, model.slice(9)];
+  } else if (model.startsWith("openai/") && oaKey) {
+    directOai = ["https://api.openai.com/v1/chat/completions", oaKey, model.slice(7)];
+  } else if (model.startsWith("gemini/") && gmKey) {
+    directOai = ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", gmKey, model.slice(7)];
+  }
+  if (directOai) {
+    const [ep, apiK, slug] = directOai;
+    const p = { ...reqPayload || {}, model: slug };
+    const resp = await fetch(ep, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiK}`,
+        "User-Agent": "KhmerChess3D/1.0"
+      },
+      body: JSON.stringify(p)
+    });
+    const rawResp = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+    return [resp.status, parseUpstreamResponse(rawResp)];
+  }
+  if (model.startsWith("anthropic/") && anKey) {
+    const slug = model.slice(10);
+    const msgs = (reqPayload?.messages || []).filter((m) => m.role !== "system");
+    const sysTxt = (reqPayload?.messages || []).filter((m) => m.role === "system").map((m) => String(m.content || "")).join(" ").trim();
+    const ab = {
+      model: slug,
+      max_tokens: Number(reqPayload?.max_tokens || 300),
+      messages: msgs.length ? msgs : [{ role: "user", content: "Reply OK" }]
+    };
+    if (sysTxt) ab.system = sysTxt;
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": anKey,
+        "anthropic-version": "2023-06-01",
+        "User-Agent": "KhmerChess3D/1.0"
+      },
+      body: JSON.stringify(ab)
+    });
+    const rawResp = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+    const raw = parseUpstreamResponse(rawResp);
+    const txt = (raw.content || []).filter((c) => c && typeof c === "object").map((c) => String(c.text || "")).join("");
+    const u = raw.usage || {};
+    return [
+      resp.status,
+      {
+        choices: [{ message: { role: "assistant", content: txt } }],
+        usage: { prompt_tokens: Number(u.input_tokens || 0), completion_tokens: Number(u.output_tokens || 0) }
+      }
+    ];
+  }
+  throw new Error(`No API key configured for model '${model}'. Add your provider key in Admin \u2192 Settings.`);
+}
+__name(callUpstreamModel, "callUpstreamModel");
+async function readJsonBody(req) {
+  try {
+    const data = await req.json();
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+__name(readJsonBody, "readJsonBody");
+
+
+var OUK_VAL = [0, 100, 190, 190, 240, 380, 550, 1e4];
+var OUK_NAME = ["", "Pawn(Trey)", "FlippedPawn(TreyBork)", "Neang(1-step-Queen)", "Koul(1-step-Bishop)", "Knight(Seh-MAJOR)", "Rook(Tuuk-MAJOR)", "King(Sdach)"];
+var OUK_CHAR = { P: 1, F: 2, Q: 3, B: 4, N: 5, R: 6, K: 7, p: -1, f: -2, q: -3, b: -4, n: -5, r: -6, k: -7 };
+var OUK_FILES = "abcdefgh";
+var OUK_KN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+var OUK_KG = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+var OUK_DG = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+var OUK_RK = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+var OUK_Z1 = new Int32Array(15 * 64);
+var OUK_Z2 = new Int32Array(15 * 64);
+{
+  let s1 = -1640531527 | 0, s2 = -2048144789 | 0;
+  for (let i = 0; i < OUK_Z1.length; i++) {
+    s1 = (Math.imul(s1 ^ (s1 >>> 15), 739982445) + 19088743) | 0;
+    s2 = (Math.imul(s2 ^ (s2 >>> 13), 695872825) + 124064545) | 0;
+    OUK_Z1[i] = s1;
+    OUK_Z2[i] = s2;
+  }
+}
+function oukHashBoard(b, side) {
+  let h1 = side === 1 ? 324508639 : 610839776;
+  let h2 = side === 1 ? 1437226410 : -1437226411;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (p !== 0) {
+      const idx = (p + 7) * 64 + sq;
+      h1 ^= OUK_Z1[idx];
+      h2 ^= OUK_Z2[idx];
+    }
+  }
+  return h1 + ":" + h2;
+}
+function oukParseUci(uci) {
+  const s = String(uci || "").trim().toLowerCase().split(":")[0].split("(")[0];
+  if (s.length < 4) return null;
+  const fc = OUK_FILES.indexOf(s[0]), fr = Number(s[1]) - 1;
+  const tc = OUK_FILES.indexOf(s[2]), tr = Number(s[3]) - 1;
+  if (fc < 0 || tc < 0 || fr < 0 || fr > 7 || tr < 0 || tr > 7) return null;
+  return { from: fr * 8 + fc, to: tr * 8 + tc, uci: s.slice(0, 4) };
+}
+function oukSqName(sq) { return OUK_FILES[sq & 7] + ((sq >> 3) + 1); }
+function oukParseFen(fen) {
+  const b = new Int8Array(64);
+  const rows = String(fen || "").trim().split("/");
+  if (rows.length !== 8) return null;
+  for (let i = 0; i < 8; i++) {
+    const r = 7 - i;
+    let c = 0;
+    for (const ch of rows[i]) {
+      if (ch >= "1" && ch <= "8") c += Number(ch);
+      else if (OUK_CHAR[ch]) { if (c < 8) b[r * 8 + c] = OUK_CHAR[ch]; c++; }
+    }
+  }
+  return b;
+}
+function oukAttacked(b, sq, bySide) {
+  const r = sq >> 3, c = sq & 7, pr = r - bySide;
+  if (pr >= 0 && pr < 8) {
+    if (c > 0 && b[pr * 8 + c - 1] === bySide) return true;
+    if (c < 7 && b[pr * 8 + c + 1] === bySide) return true;
+    if (b[pr * 8 + c] === 4 * bySide) return true;
+  }
+  const kn = 5 * bySide, kg = 7 * bySide, rk = 6 * bySide;
+  for (let i = 0; i < 8; i++) {
+    let nr = r + OUK_KN[i][1], nc = c + OUK_KN[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr * 8 + nc] === kn) return true;
+    nr = r + OUK_KG[i][1]; nc = c + OUK_KG[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr * 8 + nc] === kg) return true;
+  }
+  for (let i = 0; i < 4; i++) {
+    const nr = r + OUK_DG[i][1], nc = c + OUK_DG[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+      const p = b[nr * 8 + nc] * bySide;
+      if (p === 2 || p === 3 || p === 4) return true;
+    }
+    const dc = OUK_RK[i][0], dr = OUK_RK[i][1];
+    let rc = c + dc, rr = r + dr;
+    while (rc >= 0 && rc < 8 && rr >= 0 && rr < 8) {
+      const p = b[rr * 8 + rc];
+      if (p !== 0) { if (p === rk) return true; break; }
+      rc += dc; rr += dr;
+    }
+  }
+  return false;
+}
+function oukInCheck(b, side) {
+  const kg = 7 * side;
+  for (let i = 0; i < 64; i++) if (b[i] === kg) return oukAttacked(b, i, -side);
+  return false;
+}
+function oukMake(b, from, to) {
+  const mover = b[from], cap = b[to];
+  let placed = mover;
+  const tr = to >> 3;
+  if (mover === 1 && tr === 5) placed = 2;
+  else if (mover === -1 && tr === 2) placed = -2;
+  b[from] = 0; b[to] = placed;
+  return { mover, cap };
+}
+function oukUnmake(b, from, to, u) { b[from] = u.mover; b[to] = u.cap; }
+function oukGenLegal(b, side, capsOnly) {
+  const pseudo = [];
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (p * side <= 0) continue;
+    const abs = p * side, r = sq >> 3, c = sq & 7;
+    if (abs === 1) {
+      const nr = r + side;
+      if (nr >= 0 && nr < 8) {
+        if (!capsOnly && b[nr * 8 + c] === 0) pseudo.push((sq << 6) | (nr * 8 + c));
+        if (c > 0 && b[nr * 8 + c - 1] * side < 0) pseudo.push((sq << 6) | (nr * 8 + c - 1));
+        if (c < 7 && b[nr * 8 + c + 1] * side < 0) pseudo.push((sq << 6) | (nr * 8 + c + 1));
+      }
+    } else if (abs === 2 || abs === 3) {
+      for (let i = 0; i < 4; i++) {
+        const nr = r + OUK_DG[i][1], nc = c + OUK_DG[i][0];
+        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+        const t = b[nr * 8 + nc];
+        if (t * side <= 0 && (!capsOnly || t !== 0)) pseudo.push((sq << 6) | (nr * 8 + nc));
+      }
+    } else if (abs === 4) {
+      for (let i = 0; i < 4; i++) {
+        const nr = r + OUK_DG[i][1], nc = c + OUK_DG[i][0];
+        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+        const t = b[nr * 8 + nc];
+        if (t * side <= 0 && (!capsOnly || t !== 0)) pseudo.push((sq << 6) | (nr * 8 + nc));
+      }
+      const nr = r + side;
+      if (nr >= 0 && nr < 8) {
+        const t = b[nr * 8 + c];
+        if (t * side <= 0 && (!capsOnly || t !== 0)) pseudo.push((sq << 6) | (nr * 8 + c));
+      }
+    } else if (abs === 5) {
+      for (let i = 0; i < 8; i++) {
+        const nr = r + OUK_KN[i][1], nc = c + OUK_KN[i][0];
+        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+        const t = b[nr * 8 + nc];
+        if (t * side <= 0 && (!capsOnly || t !== 0)) pseudo.push((sq << 6) | (nr * 8 + nc));
+      }
+    } else if (abs === 6) {
+      for (let i = 0; i < 4; i++) {
+        const dc = OUK_RK[i][0], dr = OUK_RK[i][1];
+        let nc = c + dc, nr = r + dr;
+        while (nc >= 0 && nc < 8 && nr >= 0 && nr < 8) {
+          const t = b[nr * 8 + nc];
+          if (t === 0) { if (!capsOnly) pseudo.push((sq << 6) | (nr * 8 + nc)); }
+          else { if (t * side < 0) pseudo.push((sq << 6) | (nr * 8 + nc)); break; }
+          nc += dc; nr += dr;
+        }
+      }
+    } else if (abs === 7) {
+      for (let i = 0; i < 8; i++) {
+        const nr = r + OUK_KG[i][1], nc = c + OUK_KG[i][0];
+        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+        const t = b[nr * 8 + nc];
+        if (t * side <= 0 && (!capsOnly || t !== 0)) pseudo.push((sq << 6) | (nr * 8 + nc));
+      }
+    }
+  }
+  const legal = [];
+  for (let i = 0; i < pseudo.length; i++) {
+    const mv = pseudo[i], from = mv >> 6, to = mv & 63;
+    const u = oukMake(b, from, to);
+    if (!oukInCheck(b, side)) legal.push(mv);
+    oukUnmake(b, from, to, u);
+  }
+  return legal;
+}
+function oukLeastAtt(b, sq, side) {
+  const r = sq >> 3, c = sq & 7, pr = r - side;
+  if (pr >= 0 && pr < 8) {
+    if (c > 0 && b[pr * 8 + c - 1] === side) return { sq: pr * 8 + c - 1, abs: 1 };
+    if (c < 7 && b[pr * 8 + c + 1] === side) return { sq: pr * 8 + c + 1, abs: 1 };
+  }
+  let bestSq = -1, bestAbs = 99;
+  for (let i = 0; i < 4; i++) {
+    const nr = r + OUK_DG[i][1], nc = c + OUK_DG[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+      const p = b[nr * 8 + nc] * side;
+      if ((p === 2 || p === 3 || p === 4) && p < bestAbs) { bestAbs = p; bestSq = nr * 8 + nc; }
+    }
+  }
+  if (pr >= 0 && pr < 8 && b[pr * 8 + c] === 4 * side && 4 < bestAbs) { bestAbs = 4; bestSq = pr * 8 + c; }
+  if (bestSq >= 0) return { sq: bestSq, abs: bestAbs };
+  for (let i = 0; i < 8; i++) {
+    const nr = r + OUK_KN[i][1], nc = c + OUK_KN[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr * 8 + nc] === 5 * side) return { sq: nr * 8 + nc, abs: 5 };
+  }
+  for (let i = 0; i < 4; i++) {
+    const dc = OUK_RK[i][0], dr = OUK_RK[i][1];
+    let nc = c + dc, nr = r + dr;
+    while (nc >= 0 && nc < 8 && nr >= 0 && nr < 8) {
+      const p = b[nr * 8 + nc];
+      if (p !== 0) { if (p === 6 * side) return { sq: nr * 8 + nc, abs: 6 }; break; }
+      nc += dc; nr += dr;
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const nr = r + OUK_KG[i][1], nc = c + OUK_KG[i][0];
+    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr * 8 + nc] === 7 * side) return { sq: nr * 8 + nc, abs: 7 };
+  }
+  return null;
+}
+var _OUK_SEE_BUF = new Int8Array(64);
+function oukSee(orig, from, to) {
+  const b = _OUK_SEE_BUF;
+  b.set(orig);
+  const mover = b[from], side = mover > 0 ? 1 : -1, target = b[to];
+  let occ = Math.abs(mover);
+  const tr = to >> 3;
+  const flipBonus = (mover === 1 && tr === 5) || (mover === -1 && tr === 2) ? 90 : 0;
+  const gain = [OUK_VAL[Math.abs(target)] + flipBonus];
+  if (flipBonus) occ = 2;
+  b[from] = 0; b[to] = occ * side;
+  let cur = -side;
+  while (true) {
+    const att = oukLeastAtt(b, to, cur);
+    if (!att) break;
+    gain.push(OUK_VAL[occ] - gain[gain.length - 1]);
+    if (Math.max(-gain[gain.length - 2], gain[gain.length - 1]) < 0) break;
+    occ = att.abs;
+    b[att.sq] = 0; b[to] = occ * cur;
+    cur = -cur;
+  }
+  for (let d = gain.length - 1; d > 0; d--) gain[d - 1] = -Math.max(-gain[d - 1], gain[d]);
+  return gain[0];
+}
+function oukCountForkTargets(b, sq, side) {
+  const p = b[sq];
+  if (p * side <= 0) return 0;
+  const abs = p * side, r = sq >> 3, c = sq & 7;
+  let count = 0;
+  const check = (tr, tc) => {
+    if (tr < 0 || tr > 7 || tc < 0 || tc > 7) return;
+    const t = b[tr * 8 + tc];
+    if (t * side < 0) {
+      const ta = -t * side;
+      if (ta === 7 || OUK_VAL[ta] > OUK_VAL[abs] || (ta >= 2 && !oukAttacked(b, tr * 8 + tc, -side))) count++;
+    }
+  };
+  if (abs === 5) { for (let i = 0; i < 8; i++) check(r + OUK_KN[i][1], c + OUK_KN[i][0]); }
+  else if (abs === 6) {
+    for (let i = 0; i < 4; i++) {
+      const dc = OUK_RK[i][0], dr = OUK_RK[i][1];
+      let nc = c + dc, nr = r + dr;
+      while (nc >= 0 && nc < 8 && nr >= 0 && nr < 8) {
+        if (b[nr * 8 + nc] !== 0) { check(nr, nc); break; }
+        nc += dc; nr += dr;
+      }
+    }
+  } else if (abs === 4 || abs === 2 || abs === 3) {
+    for (let i = 0; i < 4; i++) check(r + OUK_DG[i][1], c + OUK_DG[i][0]);
+    if (abs === 4) check(r + side, c);
+  } else if (abs === 1) {
+    check(r + side, c - 1); check(r + side, c + 1);
+  }
+  return count;
+}
+function oukEval(b, side, style) {
+  let myMat = 0, opMat = 0, pos = 0;
+  let myK = -1, opK = -1, myPieces = 0, opPieces = 0;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (p === 0) continue;
+    const s = p > 0 ? 1 : -1, abs = p * s;
+    if (abs === 7) { if (s === side) myK = sq; else opK = sq; continue; }
+    const r = sq >> 3, c = sq & 7;
+    const adv = s === 1 ? r : 7 - r;
+    const center = (3.5 - Math.abs(c - 3.5)) + (3.5 - Math.abs(r - 3.5));
+    const mat = OUK_VAL[abs];
+    let bonus = 0;
+    if (abs === 1) bonus = adv * 14 + (adv === 4 ? 26 : 0) + (3.5 - Math.abs(c - 3.5)) * 3;
+    else if (abs === 2 || abs === 3) bonus = center * 5 + adv * 4;
+    else if (abs === 4 || abs === 5) bonus = center * 7 + adv * 3;
+    else if (abs === 6) bonus = center * 2 + adv * 4;
+    if (s === side) { myMat += mat; myPieces++; pos += bonus; }
+    else { opMat += mat; opPieces++; pos -= bonus; }
+  }
+  let score = (myMat - opMat) + pos;
+  const matDiff = myMat - opMat;
+  if (opK >= 0 && myK >= 0) {
+    const okr = opK >> 3, okc = opK & 7, mkr = myK >> 3, mkc = myK & 7;
+    const opEdge = Math.abs(okc - 3.5) + Math.abs(okr - 3.5);
+    const myEdge = Math.abs(mkc - 3.5) + Math.abs(mkr - 3.5);
+    const kDist = Math.abs(okc - mkc) + Math.abs(okr - mkr);
+    if (matDiff >= 250 || (matDiff >= 150 && opPieces <= 3)) {
+      score += opEdge * 22 + (14 - kDist) * 12;
+      if (opPieces === 0) score += opEdge * 18 + (14 - kDist) * 10;
+    } else if (matDiff <= -250 || (matDiff <= -150 && myPieces <= 3)) {
+      score -= myEdge * 22 + (14 - kDist) * 12;
+    } else {
+      const myKAdv = side === 1 ? mkr : 7 - mkr;
+      const opKAdv = side === 1 ? 7 - okr : okr;
+      if (opPieces >= 5) score -= myKAdv * 10;
+      if (myPieces >= 5) score += opKAdv * 10;
+      if (style === "attack") score += opEdge * 8;
+    }
+  }
+  return Math.round(score);
+}
+function oukOrder(b, moves, ttMove, killer) {
+  return moves.sort((a, c) => {
+    if (a === ttMove) return -1;
+    if (c === ttMove) return 1;
+    const ta = Math.abs(b[a & 63]), tc = Math.abs(b[c & 63]);
+    const fa = Math.abs(b[a >> 6]), fc = Math.abs(b[c >> 6]);
+    const sa = ta ? 1e4 + OUK_VAL[ta] * 10 - OUK_VAL[fa] : (a === killer ? 5e3 : 0);
+    const sc = tc ? 1e4 + OUK_VAL[tc] * 10 - OUK_VAL[fc] : (c === killer ? 5e3 : 0);
+    return sc - sa;
+  });
+}
+function oukAnalyze(fen, sideName, legalUcis, style = "balance", recentMoves = [], escapeCounter = null, maxDepth = 3, maxNodes = 4000) {
+  const b = oukParseFen(fen);
+  if (!b) return null;
+  const side = sideName === "Honey" ? 1 : -1;
+  const rootMoves = [];
+  for (const raw of legalUcis || []) {
+    const parsed = oukParseUci(raw);
+    if (parsed && b[parsed.from] * side > 0) rootMoves.push(parsed);
+  }
+  if (!rootMoves.length) return null;
+  let totalPieces = 0, rootMyMat = 0, rootOpMat = 0;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (p === 0 || Math.abs(p) === 7) continue;
+    totalPieces++;
+    if (p * side > 0) rootMyMat += OUK_VAL[Math.abs(p)];
+    else rootOpMat += OUK_VAL[Math.abs(p)];
+  }
+  const rootMatDiff = rootMyMat - rootOpMat;
+  const effMaxDepth = totalPieces <= 6 ? 4 : maxDepth;
+  const killers = new Int32Array(12);
+  let nodes = 0, aborted = false;
+  function qsearch(stm, alpha, beta, qd) {
+    if (++nodes > maxNodes) { aborted = true; return alpha; }
+    const stand = oukEval(b, stm, style);
+    if (stand >= beta) return beta;
+    if (stand > alpha) alpha = stand;
+    if (qd <= 0) return alpha;
+    const caps = oukOrder(b, oukGenLegal(b, stm, true), 0, 0);
+    for (let i = 0; i < caps.length; i++) {
+      const mv = caps[i], from = mv >> 6, to = mv & 63;
+      if (Math.abs(b[to]) !== 7 && oukSee(b, from, to) < -40) continue;
+      const u = oukMake(b, from, to);
+      const sc = -qsearch(-stm, -beta, -alpha, qd - 1);
+      oukUnmake(b, from, to, u);
+      if (aborted) return alpha;
+      if (sc >= beta) return beta;
+      if (sc > alpha) alpha = sc;
+    }
+    return alpha;
+  }
+  function negamax(depth, stm, alpha, beta, ply) {
+    if (++nodes > maxNodes) { aborted = true; return alpha; }
+    const inChk = oukInCheck(b, stm);
+    const ext = inChk && ply < 4 ? 1 : 0;
+    if (depth + ext <= 0) return qsearch(stm, alpha, beta, 2);
+    const moves = oukOrder(b, oukGenLegal(b, stm, false), 0, killers[ply] || 0);
+    if (!moves.length) {
+      if (inChk) return -9e4 + ply * 500;
+      const curEval = oukEval(b, stm, style);
+      return curEval > 150 ? -400 : curEval < -150 ? 400 : 0;
+    }
+    let best = -999999;
+    for (let i = 0; i < moves.length; i++) {
+      const mv = moves[i], from = mv >> 6, to = mv & 63;
+      const u = oukMake(b, from, to);
+      const sc = -negamax(depth + ext - 1, -stm, -beta, -alpha, ply + 1);
+      oukUnmake(b, from, to, u);
+      if (aborted) return best > -999999 ? best : alpha;
+      if (sc > best) best = sc;
+      if (sc > alpha) alpha = sc;
+      if (alpha >= beta) {
+        if (b[to] === 0 && ply < 12) killers[ply] = mv;
+        break;
+      }
+    }
+    return best;
+  }
+  const threatened = [];
+  const urgentSquares = new Set();
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (p * side > 0 && Math.abs(p) !== 7 && oukAttacked(b, sq, -side)) {
+      const abs = Math.abs(p);
+      const defended = oukAttacked(b, sq, side);
+      const att = oukLeastAtt(b, sq, -side);
+      const urgent = !defended || (att && OUK_VAL[att.abs] < OUK_VAL[abs]);
+      if (urgent) urgentSquares.add(sq);
+      threatened.push({
+        sq, value: OUK_VAL[abs], urgent: urgent ? 1 : 0,
+        label: `${OUK_NAME[abs]}(${OUK_VAL[abs]})@${oukSqName(sq)}${!defended ? "[UNDEFENDED!]" : urgent ? "[ATTACKED_BY_LOWER_PIECE!]" : ""}`
+      });
+    }
+  }
+  threatened.sort((a, c) => (c.urgent - a.urgent) || (c.value - a.value));
+  const results = rootMoves.map((rm) => {
+    const moverAbs = Math.abs(b[rm.from]), capAbs = Math.abs(b[rm.to]);
+    const isFlip = moverAbs === 1 && ((side === 1 && (rm.to >> 3) === 5) || (side === -1 && (rm.to >> 3) === 2));
+    const see = oukSee(b, rm.from, rm.to);
+    const u = oukMake(b, rm.from, rm.to);
+    const forkCount = see >= 0 ? oukCountForkTargets(b, rm.to, side) : 0;
+    const oppAtkTo = oukAttacked(b, rm.to, -side);
+    const isEscape = urgentSquares.has(rm.from) && see >= 0 && (!oppAtkTo || oukAttacked(b, rm.to, side));
+    let isProtect = false;
+    if (!isEscape && urgentSquares.size && see >= 0) {
+      for (const usq of urgentSquares) {
+        if (b[usq] * side > 0 && oukAttacked(b, usq, side)) { isProtect = true; break; }
+      }
+    }
+    const baseEval = oukEval(b, side, style) + (see < 0 ? see : 0);
+    oukUnmake(b, rm.from, rm.to, u);
+    const isEqualTrade = capAbs > 0 && OUK_VAL[capAbs] === OUK_VAL[moverAbs] && see === 0 && oppAtkTo;
+    return { ...rm, moverAbs, capAbs, isFlip, see, forkCount, isEscape, isProtect, isEqualTrade, score: baseEval, isMate: false, givesCheck: false };
+  });
+  results.sort((a, c) => c.score - a.score);
+  const prevOurMove = recentMoves && recentMoves.length >= 2 ? oukParseUci(recentMoves[recentMoves.length - 2]) : null;
+  const prevOurMove2 = recentMoves && recentMoves.length >= 4 ? oukParseUci(recentMoves[recentMoves.length - 4]) : null;
+  for (let d = 1; d <= effMaxDepth; d++) {
+    const ds = new Array(results.length);
+    aborted = false;
+    for (let i = 0; i < results.length; i++) {
+      const rm = results[i];
+      const u = oukMake(b, rm.from, rm.to);
+      const oppChk = oukInCheck(b, -side);
+      const oppMvs = oukGenLegal(b, -side, false);
+      let sc;
+      if (!oppMvs.length) {
+        if (oppChk) { sc = 99999; rm.isMate = true; }
+        else { sc = rootMatDiff > 150 ? -500 : 0; }
+      } else {
+        sc = -negamax(d - 1, -side, -999999, 999999, 1);
+      }
+      rm.givesCheck = oppChk;
+      oukUnmake(b, rm.from, rm.to, u);
+      if (aborted) break;
+      if (sc < 5e4 && sc > -5e4) {
+        if (rm.isEqualTrade && rootMatDiff < 250) sc -= 18;
+        if (rm.forkCount >= 2 && rm.see >= 0) sc += 22;
+        if (prevOurMove && rm.from === prevOurMove.to && rm.to === prevOurMove.from) {
+          sc -= (rootMatDiff >= 200 || escapeCounter?.limit) ? 65 : 30;
+        }
+        if (prevOurMove2 && rm.from === prevOurMove2.from && rm.to === prevOurMove2.to) sc -= 20;
+      }
+      ds[i] = sc;
+    }
+    if (!aborted) {
+      for (let i = 0; i < results.length; i++) results[i].score = ds[i];
+      results.sort((a, c) => c.score - a.score);
+      if (results[0].isMate) break;
+    } else break;
+  }
+  const bestScore = results[0].score;
+  const all = results.map((rm) => {
+    const tags = [];
+    if (rm.capAbs) tags.push("x" + OUK_NAME[rm.capAbs]);
+    if (rm.isFlip) tags.push("=Flip");
+    if (rm.isMate) tags.push("#MATE");
+    else if (rm.score >= 8e4) tags.push("#FORCED_MATE");
+    else if (rm.givesCheck) tags.push("+check");
+    if (rm.forkCount >= 2 && rm.see >= 0) tags.push("+FORK_TRAP");
+    if (rm.isEscape) tags.push("+ESCAPE");
+    else if (rm.isProtect) tags.push("+PROTECT");
+    if (rm.see < 0) tags.push(`!BAD_TRADE(${rm.see})`);
+    else if (rm.capAbs && rm.see >= 100) tags.push(`+WIN_MAT(+${rm.see})`);
+    else if (rm.isEqualTrade && rootMatDiff < 250) tags.push("=AVOID_TRADE");
+    else if (rm.score <= bestScore - 140 && !rm.isMate) tags.push("!BLUNDER");
+    return {
+      uci: rm.uci, mover: OUK_NAME[rm.moverAbs], cap: rm.capAbs ? OUK_NAME[rm.capAbs] : "",
+      score: rm.score, see: rm.see, isMate: rm.isMate, forcedMate: rm.score >= 8e4,
+      forkTrap: rm.forkCount >= 2 && rm.see >= 0, isEscape: rm.isEscape, isProtect: rm.isProtect,
+      givesCheck: rm.givesCheck, isFlip: rm.isFlip,
+      tags: tags.join(","),
+      summary: `${rm.uci}(${OUK_NAME[rm.moverAbs]}${tags.length ? ":" + tags.join(",") : ""}) [${rm.score >= 0 ? "+" : ""}${rm.score}]`,
+      annot: tags.length ? `${rm.uci}:${tags.join("")}` : rm.uci
+    };
+  });
+  return {
+    material_eval: oukEval(b, side, style),
+    best: all[0],
+    top_candidates: all.slice(0, 6).map((m) => m.summary),
+    threatened_pieces: threatened.map((t) => t.label),
+    avoid_blunders: all.filter((m) => m.see < 0 || m.score <= bestScore - 120).slice(0, 10).map((m) => `${m.uci}(${m.mover}${m.see < 0 ? " BAD_TRADE loses " + Math.abs(m.see) + " pts" : " blunder " + m.score})`),
+    annotated_moves: all.map((m) => m.annot),
+    byUci: Object.fromEntries(all.map((m) => [m.uci, m])),
+    all
+  };
+}
+function enhanceChessRequest(reqPayload) {
+  if (!reqPayload || typeof reqPayload !== "object") return null;
+  const listKey = Array.isArray(reqPayload.messages) ? "messages" : Array.isArray(reqPayload.input) ? "input" : null;
+  if (!listKey) return null;
+  const msgs = reqPayload[listKey];
+  let userIdx = -1, sysIdx = -1;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (userIdx < 0 && msgs[i]?.role === "user" && typeof msgs[i].content === "string") userIdx = i;
+    if (sysIdx < 0 && msgs[i]?.role === "system" && typeof msgs[i].content === "string") sysIdx = i;
+  }
+  if (userIdx < 0) return null;
+  let state;
+  try { state = JSON.parse(msgs[userIdx].content); } catch { return null; }
+  if (!state || typeof state.fen !== "string" || !Array.isArray(state.legal_moves) || !state.legal_moves.length) return null;
+  const sysText = sysIdx >= 0 ? msgs[sysIdx].content : (typeof reqPayload.system === "string" ? reqPayload.system : "");
+  const sl = sysText.toLowerCase();
+  const skill = sl.includes("pro khmer chess master") ? "professional" : sl.includes("beginner level") ? "beginner" : "intermediate";
+  const style = sl.includes("style: attacking") ? "attack" : sl.includes("style: defensive") ? "defend" : "balance";
+  const analysis = oukAnalyze(state.fen, state.side, state.legal_moves, style, state.memory_last_moves || [], state.escape_counter || null, 3, 600);
+  if (!analysis) return null;
+  const nextState = {
+    ...state,
+    material_eval: analysis.material_eval,
+    piece_values: { Rook_Tuuk: 550, Knight_Seh_MAJOR: 380, Bishop_Koul_1step: 240, Queen_Neang_1step_WEAK: 190, FlippedPawn_TreyBork: 190, Pawn_Trey: 100 },
+    threatened_pieces: analysis.threatened_pieces,
+    top_candidates: analysis.top_candidates,
+    avoid_blunders: analysis.avoid_blunders,
+    legal_moves: analysis.annotated_moves
+  };
+  const tacticRule = " CRITICAL OUK CHAKTRANG RULES — NOT WESTERN CHESS! True piece values: Rook/Tuuk(550) > Knight/Seh(380, MAJOR jumping weapon!) > Bishop/Koul(240, 1-step only) > Queen/Neang(190, WEAK 1-step diagonal only!) = FlippedPawn(190) > Pawn(100). NEVER trade a Knight(380) for a defended Queen/Neang(190) or defended Bishop/Koul(240) or Pawn(100) — that is a HUGE LOSS! NEVER trade Rook(550) for Knight/Bishop/Neang! NEVER play ANY move tagged !BAD_TRADE or in avoid_blunders. Priority: (1) KILL: Play #MATE / #FORCED_MATE immediately. (2) TRAP: Play safe +FORK_TRAP and free +WIN_MAT captures. (3) PROTECT & ESCAPE: Save threatened_pieces (+ESCAPE / +PROTECT). (4) Pick from the highest-scoring top_candidates.";
+  const cloned = { ...reqPayload, [listKey]: msgs.map((m) => ({ ...m })) };
+  cloned[listKey][userIdx].content = JSON.stringify(nextState);
+  if (sysIdx >= 0) cloned[listKey][sysIdx].content = sysText + tacticRule;
+  else if (typeof cloned.system === "string") cloned.system = cloned.system + tacticRule;
+  return { payload: cloned, analysis, skill };
+}
+function guardChessResponse(upData, ctx) {
+  if (!ctx || !ctx.analysis || !upData || typeof upData !== "object") return upData;
+  const { analysis, skill } = ctx;
+  const best = analysis.best;
+  if (!best) return upData;
+  let getText, setText;
+  if (upData?.choices?.[0]?.message) {
+    getText = () => String(upData.choices[0].message.content || "");
+    setText = (t) => { upData.choices[0].message.content = t; };
+  } else if (Array.isArray(upData?.content) && upData.content[0] && typeof upData.content[0].text === "string") {
+    getText = () => upData.content[0].text;
+    setText = (t) => { upData.content[0].text = t; };
+  } else if (typeof upData?.output_text === "string") {
+    getText = () => upData.output_text;
+    setText = (t) => { upData.output_text = t; };
+  } else {
+    return upData;
+  }
+  const rawText = getText();
+  const match = rawText.match(/\{[\s\S]*\}/);
+  let parsed = null;
+  try { parsed = JSON.parse(match ? match[0] : rawText); } catch {}
+  let uci = String(parsed?.move || "").trim().toLowerCase().split(":")[0].split("(")[0];
+  if (!analysis.byUci[uci]) {
+    const found = analysis.all.find((m) => rawText.toLowerCase().includes(m.uci));
+    if (found) uci = found.uci;
+  }
+  const chosen = analysis.byUci[uci];
+  const maxDrop = skill === "professional" ? 35 : skill === "beginner" ? 110 : 60;
+  const badTrade = chosen && !chosen.isMate && !chosen.forcedMate && chosen.see < 0 && best.see >= 0;
+  const mustOverride =
+    !chosen ||
+    (best.forcedMate && !chosen.forcedMate) ||
+    (best.isMate && !chosen.isMate) ||
+    badTrade ||
+    (chosen.score < best.score - maxDrop);
+  if (mustOverride) {
+    const reason = best.isMate
+      ? `Checkmate with ${best.mover} (${best.uci})!`
+      : best.forcedMate
+        ? `Forced checkmate sequence starting with ${best.mover} (${best.uci})!`
+        : best.forkTrap
+          ? `Set a double-attack fork trap with ${best.mover} (${best.uci})!`
+          : best.cap && best.see >= 100
+            ? `Win ${best.cap} (+${best.see}) safely with ${best.mover} (${best.uci}).`
+            : best.isEscape
+              ? `Escape with threatened ${best.mover} to safety (${best.uci}).`
+              : best.isProtect
+                ? `Protect threatened piece & maintain control (${best.uci}).`
+                : `Keep pieces safe & build attacking pressure (${best.uci}).`;
+    setText(JSON.stringify({
+      move: best.uci,
+      plan: String(parsed?.plan || "Protect pieces, avoid losing trades, and press for checkmate.").slice(0, 140),
+      predict_next: Array.isArray(parsed?.predict_next) ? parsed.predict_next.slice(0, 4) : [],
+      reason
+    }));
+  }
+  return upData;
+}
+
+
+var KC_LABEL_CSS_INNER = '<style id="kc-piece-labels-css">#piece-labels-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}#piece-labels-layer[hidden]{display:none!important}.piece-lbl{position:absolute;left:0;top:0;padding:1px 6px;border-radius:999px;font-family:"Kantumruy Pro",system-ui,sans-serif;font-size:10px;font-weight:600;line-height:1.35;white-space:nowrap;pointer-events:none;user-select:none;box-shadow:0 2px 6px rgba(20,12,6,.22);will-change:transform}.piece-lbl.honey{background:rgba(255,248,232,.9);color:#2b1e16;border:1px solid rgba(169,118,37,.58)}.piece-lbl.rosewood{background:rgba(42,24,18,.88);color:#f7e3b5;border:1px solid rgba(212,162,76,.55)}.piece-lbl .en{opacity:.8;font-weight:500;font-size:9.5px}@media(max-width:640px){.piece-lbl{font-size:8.5px;padding:1px 4px}.piece-lbl .en{font-size:8px}#stage-labels-lbl{display:none}}</style>';
+var KC_LABEL_BTN_INNER = '<button type="button" id="stage-labels" class="stage-btn" aria-pressed="true" title="Show/hide piece names in Khmer &amp; English (L)" aria-label="Piece labels (Khmer &amp; English)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span id="stage-labels-lbl">Labels</span></button>';
+var KC_HOOK_TARGET = 'window.__khmerDrone={start:Pe,stop:()=>j(!0),active:()=>!!H};function Xe(){Qd=0;let f=wh()||q()||Ah(),y=n.update();s.render(e,t),Di(),(y||f||ai)&&Ie()}';
+var KC_HOOK_REPLACE = 'window.__khmerDrone={start:Pe,stop:()=>j(!0),active:()=>!!H};window.__khmerLabelsCtx=()=>({K,camera:t,stage:cc,Ut,D,ne,_e,V,Z,Ie,io,ss,rs,ki,St,getState:()=>({xeLen:xe.length,ue,Ee,et,it,Ae,ct,De,he,Ne}),applyMeta:m=>{if(m.aiSide)Ee=m.aiSide;if(m.level)et=m.level;if(m.style)it=m.style;if(m.escape)ct={...m.escape};if(m.lastMove)De={...m.lastMove};}});function Xe(){Qd=0;let f=wh()||q()||Ah(),y=n.update();s.render(e,t),Di(),window.__khmerUpdateLabels&&window.__khmerUpdateLabels(),(y||f||ai)&&Ie()}';
+var KC_LABEL_SCRIPT_INNER = '<script>(()=>{const KEY="khmer-chess-piece-labels-v1",SAVE_KEY="khmer-chess-autosave-v1";const NAMES={King:{km:"\u179F\u17D2\u178A\u17C1\u1785",en:"King"},Rook:{km:"\u1791\u17BC\u1780",en:"Rook"},Knight:{km:"\u179F\u17C1\u17C7",en:"Knight"},Bishop:{km:"\u1782\u17C4\u179B",en:"Bishop"},Queen:{km:"\u1793\u17B6\u1784",en:"Queen"},Pawn:{km:"\u178F\u17D2\u179A\u17B8",en:"Pawn"},FlippedPawn:{km:"\u178F\u17D2\u179A\u17B8\u1794\u1780\u17CB",en:"Flip"}};let on=true;try{if(localStorage.getItem(KEY)==="0")on=false;}catch{}const stage=document.getElementById("stage"),btn=document.getElementById("stage-labels"),btnLbl=document.getElementById("stage-labels-lbl");if(!stage||!btn)return;const layer=document.createElement("div");layer.id="piece-labels-layer";layer.setAttribute("aria-hidden","true");stage.appendChild(layer);const pool=[];let tmpVec=null,restored=false,hasRestoredGame=false,lastSig="";function syncBtn(){btn.setAttribute("aria-pressed",on?"true":"false");const isKm=document.querySelector(\'.lang-switch button[data-lang="km"]\')?.getAttribute("aria-pressed")==="true";if(btnLbl)btnLbl.textContent=isKm?"\u1788\u17D2\u1798\u17C4\u17C7":"Labels";layer.hidden=!on;}function clearSave(){hasRestoredGame=false;lastSig="";try{localStorage.removeItem(SAVE_KEY);}catch{}}function saveNow(ctx){try{if(!ctx||!ctx.io||!ctx.getState||ctx.Ut?.mode!=="simulator")return;const st=ctx.getState();if(st.Ne)return;if(st.xeLen===0&&!hasRestoredGame)return;const board=ctx.io();if(!board||!Array.isArray(board.pieces)||board.pieces.length<2)return;const lm=st.De?st.De.fromCol+","+st.De.fromRow+"-"+st.De.toCol+","+st.De.toRow:"";const sig=board.turn+"|"+st.xeLen+"|"+board.pieces.length+"|"+lm+"|"+st.Ee+"|"+st.et+"|"+st.it;if(sig===lastSig)return;lastSig=sig;localStorage.setItem(SAVE_KEY,JSON.stringify({board,aiSide:st.Ee,level:st.et,style:st.it,escape:st.ct,lastMove:st.De,savedAt:Date.now()}));const rb=document.getElementById("sim-reset");if(rb)rb.disabled=false;}catch{}}function tryRestore(){if(restored)return;const ctx=window.__khmerLabelsCtx&&window.__khmerLabelsCtx();if(!ctx||!ctx.K||!ctx.ss||document.body.dataset.ready!=="true")return;restored=true;try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const saved=JSON.parse(raw);if(!saved?.board?.pieces||saved.board.pieces.length<2)return;if(saved.savedAt&&Date.now()-saved.savedAt>30*864e5){clearSave();return;}ctx.applyMeta?.(saved);ctx.ss(saved.board);ctx.applyMeta?.(saved);ctx.St?.();ctx.Ie?.();hasRestoredGame=true;const rb=document.getElementById("sim-reset");if(rb)rb.disabled=false;document.querySelectorAll("button[data-sim-ai]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.simAi===saved.aiSide)));document.querySelectorAll("button[data-sim-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.simLevel===saved.level)));document.querySelectorAll("button[data-sim-style]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.simStyle===saved.style)));if(typeof window._kcToast==="function")window._kcToast("Resumed your saved game","ok",3000);const st=ctx.getState?.();if(st&&st.Ee!=="off"&&st.ue===st.Ee)setTimeout(()=>ctx.ki?.(),350);}catch{}}function updateLabels(){const ctx=window.__khmerLabelsCtx&&window.__khmerLabelsCtx();if(ctx){if(!restored&&document.body.dataset.ready==="true")tryRestore();saveNow(ctx);}if(!on){if(!layer.hidden)layer.hidden=true;return;}if(!ctx||!ctx.K||!ctx.camera||ctx.Ut?.mode!=="simulator"){layer.hidden=true;return;}layer.hidden=false;const w=ctx.stage.clientWidth,h=ctx.stage.clientHeight;if(!w||!h)return;if(!tmpVec)tmpVec=new ctx.D();const {K,camera,ne,_e,V,Z}=ctx;let idx=0;for(let r=0;r<8;r++){const row=K[r];if(!row)continue;for(let c=0;c<8;c++){const p=row[c];if(!p||!p.mesh)continue;const wx=_e+(p.mesh.position.x+(p.shadowOx||0))*ne,wz=Z+(p.mesh.position.z+(p.shadowOz||0))*ne,topOff=p.flipped?(p.height||0.03)*0.18:(p.height||0.05)*1.12,wy=V+(p.mesh.position.y+topOff)*ne;tmpVec.set(wx,wy,wz).project(camera);if(tmpVec.z<-1||tmpVec.z>1)continue;const sx=(tmpVec.x*0.5+0.5)*w,sy=(-tmpVec.y*0.5+0.5)*h;if(sx<-40||sx>w+40||sy<-20||sy>h+20)continue;let el=pool[idx];if(!el){el=document.createElement("span");el.className="piece-lbl";layer.appendChild(el);pool.push(el);}const key=p.form==="Pawn"&&p.flipped?"FlippedPawn":p.form,nm=NAMES[key]||{km:key,en:key},cls="piece-lbl "+(p.finish==="Rosewood"?"rosewood":"honey");if(el.className!==cls)el.className=cls;if(el.dataset.k!==key){el.dataset.k=key;el.innerHTML=nm.km+\' <span class="en">\u00B7 \'+nm.en+"</span>";}el.style.display="";el.style.zIndex=String(Math.max(1,Math.min(999,Math.round((1-tmpVec.z)*500))));el.style.transform="translate3d("+sx.toFixed(1)+"px,"+sy.toFixed(1)+"px,0) translate(-50%,-100%)";idx++;}}for(let i=idx;i<pool.length;i++)pool[i].style.display="none";}window.__khmerUpdateLabels=updateLabels;function toggle(){on=!on;try{localStorage.setItem(KEY,on?"1":"0");}catch{}syncBtn();if(on){updateLabels();window.__khmerLabelsCtx?.()?.Ie?.();}}btn.addEventListener("click",toggle);document.getElementById("sim-reset")?.addEventListener("click",clearSave,true);document.getElementById("go-new")?.addEventListener("click",clearSave,true);window.addEventListener("beforeunload",()=>{const ctx=window.__khmerLabelsCtx&&window.__khmerLabelsCtx();saveNow(ctx);});document.addEventListener("visibilitychange",()=>{if(document.hidden){const ctx=window.__khmerLabelsCtx&&window.__khmerLabelsCtx();saveNow(ctx);}});document.querySelectorAll(".lang-switch button[data-lang]").forEach(b=>b.addEventListener("click",()=>setTimeout(syncBtn,0)));document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const tag=(e.target?.tagName||"").toUpperCase();if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;if(e.key==="l"||e.key==="L")toggle();});syncBtn();const boot=setInterval(()=>{if(document.body.dataset.ready==="true"){tryRestore();updateLabels();clearInterval(boot);}},200);setTimeout(()=>clearInterval(boot),15000);})();</script>';
+function patchIndexHtmlResponse(res) {
+  let buf = "", patched = false;
+  const maxKeep = KC_HOOK_TARGET.length + 16;
+  const rw = new HTMLRewriter()
+    .on("head", { element(el) { el.append(KC_LABEL_CSS_INNER, { html: true }); } })
+    .on("div.stage-actions", { element(el) { el.prepend(KC_LABEL_BTN_INNER, { html: true }); } })
+    .on("script:not([type])", {
+      text(chunk) {
+        if (patched) return;
+        buf += chunk.text;
+        const idx = buf.indexOf(KC_HOOK_TARGET);
+        if (idx !== -1) {
+          chunk.replace(buf.slice(0, idx) + KC_HOOK_REPLACE + buf.slice(idx + KC_HOOK_TARGET.length), { html: true });
+          buf = "";
+          patched = true;
+        } else if (chunk.lastInTextNode) {
+          chunk.replace(buf, { html: true });
+          buf = "";
+        } else if (buf.length > maxKeep) {
+          const cut = buf.length - maxKeep;
+          chunk.replace(buf.slice(0, cut), { html: true });
+          buf = buf.slice(cut);
+        } else {
+          chunk.remove();
+        }
+      }
+    })
+    .on("body", { element(el) { el.append(KC_LABEL_SCRIPT_INNER, { html: true }); } });
+  const out = rw.transform(res);
+  const headers = new Headers(out.headers);
+  headers.set("Cache-Control", "no-store");
+  headers.delete("Content-Length");
+  headers.delete("ETag");
+  return new Response(out.body, { status: out.status, headers });
+}
+
+var index_default = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method.toUpperCase();
+    const db = env.DB;
+    if (method === "GET") {
+      if (path === "/api/auth/google") {
+        const cid = (env.KC_GOOGLE_CLIENT_ID || "").trim();
+        const csec = (env.KC_GOOGLE_CLIENT_SECRET || "").trim();
+        if (!cid || !csec) {
+          return jsonResp({ ok: false, error: "Google Sign-In is not configured." }, 503);
+        }
+        const verifier = randomToken(48);
+        const challenge = await sha256Base64Url(verifier);
+        const state = "kc_g_" + randomToken(20);
+        const exp = nowSec() + 900;
+        await db.prepare("DELETE FROM oauth_states WHERE expires_at <= ?").bind(nowSec()).run();
+        await db.prepare("INSERT INTO oauth_states(state, verifier, expires_at) VALUES(?,?,?)").bind(state, verifier, exp).run();
+        const redirectUri = (env.KC_GOOGLE_REDIRECT_URI || `${url.origin}/`).trim();
+        const authParams = new URLSearchParams({
+          client_id: cid,
+          redirect_uri: redirectUri,
+          response_type: "code",
+          scope: "openid email profile",
+          code_challenge: challenge,
+          code_challenge_method: "S256",
+          state,
+          prompt: "select_account"
+        });
+        return Response.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`, 302);
+      }
+      if ((path === "/" || path === "/index.html" || path === "/api/auth/google/callback") && url.searchParams.get("code") && (url.searchParams.get("state") || "").startsWith("kc_g_")) {
+        const code = (url.searchParams.get("code") || "").trim();
+        const state = (url.searchParams.get("state") || "").trim();
+        const pending = await db.prepare("SELECT verifier, expires_at FROM oauth_states WHERE state = ?").bind(state).first();
+        if (pending) await db.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
+        let errMsg = "";
+        let tok = "";
+        let uname = "";
+        if (!pending || pending.expires_at <= nowSec()) {
+          errMsg = "Google sign-in session expired \u2014 please try again.";
+        } else {
+          try {
+            const cid = (env.KC_GOOGLE_CLIENT_ID || "").trim();
+            const csec = (env.KC_GOOGLE_CLIENT_SECRET || "").trim();
+            const redirectUri = (env.KC_GOOGLE_REDIRECT_URI || `${url.origin}/`).trim();
+            const form = new URLSearchParams({
+              code,
+              client_id: cid,
+              client_secret: csec,
+              redirect_uri: redirectUri,
+              grant_type: "authorization_code",
+              code_verifier: pending.verifier
+            });
+            const tresp = await fetch("https://oauth2.googleapis.com/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+              body: form.toString()
+            });
+            const tdata = await tresp.json();
+            const accessTok = String(tdata.access_token || "").trim();
+            if (!accessTok) throw new Error("Missing Google access_token");
+            const uresp = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: `Bearer ${accessTok}` }
+            });
+            const uinfo = await uresp.json();
+            const email = String(uinfo.email || "").trim().toLowerCase();
+            if (!email) throw new Error("Google account did not return an email");
+            const gSub = String(uinfo.sub || "").trim();
+            const gName = String(uinfo.name || "").trim();
+            const gPic = String(uinfo.picture || "").trim();
+            const baseName = (gName || email.split("@")[0]).trim().toLowerCase();
+            const cleanName = baseName.replace(/[^a-z0-9._-]/g, "").slice(0, 22) || "player";
+            const row = await db.prepare("SELECT * FROM users WHERE (google_sub != '' AND google_sub = ?) OR email = ?").bind(gSub, email).first();
+            const now = nowIso();
+            const isAdm = adminEmailSet(env).has(email);
+            const roleVal = isAdm ? "admin" : "user";
+            let uid;
+            if (row) {
+              if (!isAdm && !row.is_active) throw new Error("Account is suspended.");
+              uid = Number(row.id);
+              uname = String(row.username);
+              await db.prepare(
+                "UPDATE users SET auth_provider='google', google_sub=?, display_name=?, avatar_url=?, role=?, is_active=CASE WHEN ?=1 THEN 1 ELSE is_active END, last_seen_at=? WHERE id=?"
+              ).bind(gSub, gName || row.display_name || "", gPic || row.avatar_url || "", roleVal, isAdm ? 1 : 0, now, uid).run();
+            } else {
+              let cand = cleanName;
+              const exists = await db.prepare("SELECT 1 FROM users WHERE username = ?").bind(cand).first();
+              if (exists) cand = `${cleanName}_${randomHex(2)}`;
+              const apiKey = "kc_live_" + randomHex(16);
+              const starter = (await getSettings(db, env)).starter_credits;
+              const pwHash = await hashPassword(randomToken(24));
+              const ins = await db.prepare(
+                "INSERT INTO users(username,email,password_hash,api_key,credits,role,is_active,auth_provider,google_sub,display_name,avatar_url,created_at,last_seen_at) VALUES(?,?,?,?,?,?,1,'google',?,?,?,?,?)"
+              ).bind(cand, email, pwHash, apiKey, starter, roleVal, gSub, gName, gPic, now, now).run();
+              uid = Number(ins.meta.last_row_id);
+              uname = cand;
+            }
+            tok = await createSession(db, uid);
+          } catch (e) {
+            errMsg = e?.message || String(e);
+          }
+        }
+        if (tok) {
+          const safeTok = JSON.stringify(tok);
+          return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>Signed in \xB7 Khmer Chess 3D</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f5eee0;color:#2b1e16;display:grid;place-items:center;min-height:100vh;margin:0">
+<p>Signed in as <strong>@${uname}</strong> \u2014 redirecting\u2026</p>
+<script>
+try{localStorage.setItem('khmer-chess-session-v1',${safeTok});}catch(_){}
+if(window.opener){try{window.opener.postMessage({type:'kc-google-auth',ok:true,token:${safeTok}},window.location.origin);}catch(_){}window.close();}
+else{window.location.replace('/');}
+<\/script></body></html>`);
+        }
+        return htmlResp(`<!doctype html><html><head><meta charset="utf-8"><title>Sign-In Error</title></head>
+<body style="font-family:system-ui,sans-serif;background:#f5eee0;color:#9b1c1c;display:grid;place-items:center;min-height:100vh;margin:0">
+<div style="text-align:center"><h3>Google Sign-In Failed</h3><p>${errMsg}</p><a href="/" style="color:#2b1e16">\u2190 Back to Khmer Chess</a></div></body></html>`);
+      }
+      if (path === "/" || path === "/index.html") {
+        const res = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
+        return res.ok ? patchIndexHtmlResponse(res) : res;
+      }
+      if (path === "/admin") {
+        const res = await env.ASSETS.fetch(new Request(new URL("/admin.html", url.origin), request));
+        const headers = new Headers(res.headers);
+        headers.set("Cache-Control", "no-store");
+        return new Response(res.body, { status: res.status, headers });
+      }
+      if (path === "/api/health") {
+        const models = await getEnabledModels(db, env);
+        return jsonResp({ ok: true, mode: "cloudflare", router_models: models.length });
+      }
+      if (path === "/api/auth/me") {
+        const tok = (request.headers.get("X-Session-Token") || "").trim();
+        const kcKey = (request.headers.get("X-KC-Key") || "").trim();
+        const u = await getUserByTokenOrKey(db, tok, kcKey);
+        if (!u) return jsonResp({ ok: false, user: null });
+        const isAdm = isSuperAdmin(u, env);
+        const agg = await db.prepare("SELECT COALESCE(SUM(prompt_tokens),0) AS in_tok, COALESCE(SUM(completion_tokens),0) AS out_tok FROM usage_logs WHERE user_id = ?").bind(u.id).first();
+        const recent = await db.prepare("SELECT model, prompt_tokens, completion_tokens, credits_used, latency_ms, created_at FROM usage_logs WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(u.id).all();
+        return jsonResp({
+          ok: true,
+          user: {
+            id: u.id,
+            username: u.username,
+            email: u.email,
+            display_name: u.display_name || u.username,
+            avatar_url: u.avatar_url || "",
+            auth_provider: u.auth_provider || "local",
+            role: isAdm ? "admin" : u.role || "user",
+            unlimited: isAdm,
+            api_key: u.api_key,
+            credits: u.credits,
+            total_moves: u.total_moves,
+            total_in_tokens: Number(agg?.in_tok || 0),
+            total_out_tokens: Number(agg?.out_tok || 0),
+            recent_logs: recent.results || [],
+            is_active: isAdm ? true : Boolean(u.is_active)
+          }
+        });
+      }
+      if (path === "/ai/providers") {
+        return jsonResp({
+          ok: true,
+          mode: "production",
+          google_oauth: Boolean((env.KC_GOOGLE_CLIENT_ID || "").trim() && (env.KC_GOOGLE_CLIENT_SECRET || "").trim()),
+          active_provider: "khmer_credits",
+          connected_providers: ["khmer_credits"],
+          providers: BYOK_PROVIDERS
+        });
+      }
+      if (path === "/ai/providers/models") {
+        const pid = (url.searchParams.get("provider") || "khmer_credits").trim().toLowerCase();
+        if (pid === "khmer_credits") {
+          const models = await getEnabledModels(db, env);
+          return jsonResp({ ok: true, provider: pid, connected: true, models });
+        }
+        if (pid === "kie") {
+          return jsonResp({ ok: true, provider: pid, connected: true, models: KIE_MODELS });
+        }
+        const byokKey = (request.headers.get("X-BYOK-Key") || "").trim();
+        const isRayuKey = byokKey.startsWith("rayu_sk_");
+        let meta = isRayuKey ? BYOK_PROVIDERS.rayu : BYOK_PROVIDERS[pid];
+        if (!meta && pid === "custom") {
+          const customBase = (url.searchParams.get("base_url") || request.headers.get("X-BYOK-Base-Url") || "").trim().replace(/\/+$/, "");
+          try {
+            const parsedCustom = new URL(customBase);
+            if (ALLOWED_BYOK_HOSTS.has(parsedCustom.hostname.toLowerCase())) {
+              meta = { id: "custom", base_url: customBase, kind: "openai" };
+            }
+          } catch {
+          }
+        }
+        if (!meta || !byokKey) {
+          return jsonResp({ ok: true, provider: pid, connected: false, models: [], message: "Enter your API key to load models" });
+        }
+        const hdrs = { "User-Agent": "KhmerChess3D/1.0", Accept: "application/json" };
+        if (meta.kind === "anthropic") {
+          hdrs["x-api-key"] = byokKey;
+          hdrs["anthropic-version"] = "2023-06-01";
+        } else {
+          hdrs["Authorization"] = `Bearer ${byokKey}`;
+        }
+        try {
+          const resp = await fetch(`${meta.base_url}/models`, { headers: hdrs });
+          if (!resp.ok) {
+            const errTxt = (await resp.text()).slice(0, 200);
+            return jsonResp({ ok: false, provider: pid, connected: false, models: [], error: errTxt || `HTTP ${resp.status}` });
+          }
+          const raw = await resp.json();
+          const items = Array.isArray(raw?.data) ? raw.data : [];
+          const models = [];
+          for (const m of items) {
+            let mid = String(typeof m === "object" && m ? m.id || "" : m).trim();
+            if (mid.startsWith("models/")) mid = mid.slice(7);
+            if (!mid) continue;
+            if (pid === "openai" && !isRayuKey && ["embedding", "whisper", "tts", "dall-e", "moderation"].some((b) => mid.includes(b))) continue;
+            if (!models.includes(mid)) models.push(mid);
+          }
+          models.sort().reverse();
+          return jsonResp({ ok: true, provider: pid, connected: true, models: models.slice(0, 150) });
+        } catch (e) {
+          return jsonResp({ ok: false, provider: pid, models: [], error: e?.message || String(e) });
+        }
+      }
+      if (path === "/api/admin/users") {
+        const bucket = `admin:${clientIp(request)}`;
+        const [locked, waitS] = await checkLockout(db, bucket);
+        if (locked) {
+          return jsonResp({ ok: false, error: `Too many failed admin attempts. Try again in ${Math.max(1, Math.ceil(waitS / 60))} min.` }, 429);
+        }
+        if (!await checkAdmin(request, db, env)) {
+          const [rem, nowLocked] = await recordLoginFailure(db, env, bucket);
+          const lockMin = Math.max(1, Math.floor(Number(env.KC_LOCKOUT_SECONDS || "900") / 60));
+          const msg = nowLocked ? `Too many failed attempts \u2014 locked for ${lockMin} min.` : `Unauthorized (${rem} attempts left)`;
+          return jsonResp({ ok: false, error: msg }, nowLocked ? 429 : 401);
+        }
+        await clearLoginFailures(db, bucket);
+        const usersRes = await db.prepare("SELECT id,username,email,display_name,avatar_url,auth_provider,google_sub,api_key,credits,role,is_active,total_moves,created_at,last_seen_at FROM users ORDER BY id DESC").all();
+        const users = (usersRes.results || []).map((d) => {
+          const isAdm = isSuperAdmin(d, env);
+          return {
+            ...d,
+            role: isAdm ? "admin" : d.role,
+            is_active: isAdm ? 1 : d.is_active,
+            unlimited: isAdm
+          };
+        });
+        const logsRes = await db.prepare("SELECT l.id,u.username,l.model,l.prompt_tokens,l.cached_tokens,l.completion_tokens,l.base_cost_usd,l.fee_usd,l.total_cost_usd,l.token_source,l.credits_used,l.latency_ms,l.created_at FROM usage_logs l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60").all();
+        const pricesRes = await db.prepare("SELECT model,input_per_1m,cached_input_per_1m,output_per_1m,fee_pct,source,is_enabled,updated_at FROM price_book ORDER BY model ASC").all();
+        const settings = await getSettings(db, env);
+        const agg = await db.prepare("SELECT COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS in_tok, COALESCE(SUM(completion_tokens),0) AS out_tok, COALESCE(SUM(base_cost_usd),0) AS base_usd, COALESCE(SUM(fee_usd),0) AS fee_usd, COALESCE(SUM(total_cost_usd),0) AS total_usd, COALESCE(SUM(credits_used),0) AS credits_spent FROM usage_logs").first();
+        const byDayRes = await db.prepare("SELECT substr(created_at,1,10) AS day, COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS in_tokens, COALESCE(SUM(completion_tokens),0) AS out_tokens, ROUND(COALESCE(SUM(base_cost_usd),0),6) AS base_usd, ROUND(COALESCE(SUM(fee_usd),0),6) AS fee_usd, ROUND(COALESCE(SUM(total_cost_usd),0),6) AS total_usd, COALESCE(SUM(credits_used),0) AS credits, CAST(COALESCE(AVG(latency_ms),0) AS INTEGER) AS avg_ms FROM usage_logs GROUP BY substr(created_at,1,10) ORDER BY day DESC LIMIT 14").all();
+        const byDay = [...byDayRes.results || []].reverse();
+        const byModelRes = await db.prepare("SELECT model, COUNT(*) AS calls, COALESCE(SUM(prompt_tokens),0) AS in_tokens, COALESCE(SUM(completion_tokens),0) AS out_tokens, ROUND(COALESCE(SUM(base_cost_usd),0),6) AS base_usd, ROUND(COALESCE(SUM(fee_usd),0),6) AS fee_usd, ROUND(COALESCE(SUM(total_cost_usd),0),6) AS total_usd, COALESCE(SUM(credits_used),0) AS credits, CAST(COALESCE(AVG(latency_ms),0) AS INTEGER) AS avg_ms FROM usage_logs GROUP BY model ORDER BY calls DESC").all();
+        const lockoutsRes = await db.prepare("SELECT bucket, fail_count, locked_until FROM login_attempts ORDER BY locked_until DESC, fail_count DESC").all();
+        const stIn = await db.prepare("SELECT COALESCE(SUM(usd_amount),0) AS usd, COALESCE(SUM(provider_credits),0) AS pcr, COALESCE(SUM(app_credits),0) AS acr FROM stock_ledger WHERE kind='in'").first();
+        const stOut = await db.prepare("SELECT COALESCE(SUM(usd_amount),0) AS usd, COALESCE(SUM(provider_credits),0) AS pcr, COALESCE(SUM(app_credits),0) AS acr FROM stock_ledger WHERE kind='out'").first();
+        const stockRowsRes = await db.prepare("SELECT id,kind,provider,usd_amount,provider_credits,app_credits,note,created_at FROM stock_ledger ORDER BY id DESC LIMIT 40").all();
+        const allocRow = await db.prepare("SELECT COALESCE(SUM(credits),0) AS acr FROM users WHERE role != 'admin'").first();
+        const walletRes = await db.prepare("SELECT w.id,w.user_id,u.username,w.kind,w.amount,w.balance_before,w.balance_after,w.note,w.created_at FROM wallet_transactions w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 60").all();
+        const inUsd = Number(stIn?.usd || 0);
+        const outUsd = Number(stOut?.usd || 0);
+        const burnedBaseUsd = Number(agg?.base_usd || 0);
+        const remUsd = Number((inUsd - outUsd - burnedBaseUsd).toFixed(6));
+        const inPcr = Number(stIn?.pcr || 0);
+        const outPcr = Number(stOut?.pcr || 0);
+        const burnedPcr = burnedBaseUsd / 5e-3;
+        const remPcr = Number((inPcr - outPcr - burnedPcr).toFixed(2));
+        return jsonResp({
+          ok: true,
+          users,
+          logs: logsRes.results || [],
+          price_book: pricesRes.results || [],
+          settings,
+          stats: {
+            total_users: users.length,
+            active_users: users.filter((x) => x.is_active).length,
+            total_calls: Number(agg?.calls || 0),
+            total_in_tokens: Number(agg?.in_tok || 0),
+            total_out_tokens: Number(agg?.out_tok || 0),
+            base_cost_usd: Number(Number(agg?.base_usd || 0).toFixed(6)),
+            fee_profit_usd: Number(Number(agg?.fee_usd || 0).toFixed(6)),
+            total_billed_usd: Number(Number(agg?.total_usd || 0).toFixed(6)),
+            credits_spent: Number(agg?.credits_spent || 0)
+          },
+          stock: {
+            stock_in_usd: Number(inUsd.toFixed(4)),
+            stock_in_provider_cr: Number(inPcr.toFixed(2)),
+            stock_out_usd: Number(outUsd.toFixed(4)),
+            burned_base_usd: Number(burnedBaseUsd.toFixed(6)),
+            burned_provider_cr: Number(burnedPcr.toFixed(2)),
+            remaining_usd: remUsd,
+            remaining_provider_cr: remPcr,
+            allocated_user_credits: Number(allocRow?.acr || 0),
+            ledger: stockRowsRes.results || []
+          },
+          wallet_logs: walletRes.results || [],
+          analytics: { by_day: byDay, by_model: byModelRes.results || [] },
+          lockouts: lockoutsRes.results || [],
+          credits_per_usd: settings.credits_per_usd,
+          default_fee_pct: settings.platform_fee_pct
+        });
+      }
+      if (path === "/api/admin/router_models") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const models = await getEnabledModels(db, env);
+        return jsonResp({ ok: true, models });
+      }
+      if (path.startsWith("/ai/") || path.startsWith("/deploy/") || path.startsWith("/viewer-source/")) {
+        return jsonResp({ ok: false, error: "Forbidden" }, 403);
+      }
+      return env.ASSETS.fetch(request);
+    }
+    if (method === "POST") {
+      const body = await readJsonBody(request);
+      if (path === "/api/auth/register") {
+        return jsonResp({ ok: false, error: "Please sign up with Google, or contact Admin (facebook.com/ieng.pho) for an account." }, 403);
+      }
+      if (path === "/api/auth/login") {
+        const ident = String(body.username || body.email || "").trim().toLowerCase();
+        const password = String(body.password || "");
+        const ipBucket = `ip:${clientIp(request)}`;
+        const userBucket = `user:${ident}`;
+        for (const b of [ipBucket, userBucket]) {
+          const [locked, waitS] = await checkLockout(db, b);
+          if (locked) {
+            return jsonResp({ ok: false, error: `Max 5 login attempts reached. Locked for ${Math.max(1, Math.ceil(waitS / 60))} min.` }, 429);
+          }
+        }
+        const u = await db.prepare("SELECT * FROM users WHERE username = ? OR email = ?").bind(ident, ident).first();
+        if (!u || !await verifyPassword(password, String(u.password_hash || ""))) {
+          const [remIp, lockedIp] = await recordLoginFailure(db, env, ipBucket);
+          const [remU, lockedU] = await recordLoginFailure(db, env, userBucket);
+          if (lockedU && u && (u.auth_provider || "local") === "local") {
+            await db.prepare("UPDATE users SET is_active = 0 WHERE id = ?").bind(u.id).run();
+          }
+          const rem = Math.min(remIp, remU);
+          const nowLocked = lockedIp || lockedU;
+          const msg = nowLocked ? "Max 5 attempts exceeded \u2014 account locked. Contact Admin." : `Invalid username/email or password (${rem} attempts left).`;
+          return jsonResp({ ok: false, error: msg }, nowLocked ? 429 : 401);
+        }
+        if (!u.is_active) {
+          return jsonResp({ ok: false, error: "Account is inactive \u2014 contact Admin (facebook.com/ieng.pho) to activate." }, 403);
+        }
+        await clearLoginFailures(db, ipBucket);
+        await clearLoginFailures(db, userBucket);
+        const tok = await createSession(db, Number(u.id));
+        await db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").bind(nowIso(), u.id).run();
+        return jsonResp({
+          ok: true,
+          token: tok,
+          user: {
+            id: u.id,
+            username: u.username,
+            email: u.email,
+            api_key: u.api_key,
+            credits: u.credits,
+            total_moves: u.total_moves
+          }
+        });
+      }
+      if (path === "/api/auth/logout") {
+        const tok = (request.headers.get("X-Session-Token") || "").trim();
+        if (tok) await db.prepare("DELETE FROM sessions WHERE token = ?").bind(tok).run();
+        return jsonResp({ ok: true });
+      }
+      if (path === "/api/admin/topup") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const uid = Number(body.user_id || 0);
+        let kind;
+        let amt;
+        let delta;
+        if ("kind" in body && "amount" in body) {
+          kind = String(body.kind || "credit").trim().toLowerCase();
+          amt = Math.max(0, Math.floor(Number(body.amount || 0)));
+          delta = kind === "debit" ? -amt : amt;
+        } else {
+          delta = Math.floor(Number(body.delta || 0));
+          kind = delta < 0 ? "debit" : "credit";
+          amt = Math.abs(delta);
+        }
+        const note = String(body.note || "").trim().slice(0, 120);
+        if (amt <= 0) return jsonResp({ ok: false, error: "Amount must be > 0" }, 400);
+        const curRow = await db.prepare("SELECT id,username,credits,is_active FROM users WHERE id = ?").bind(uid).first();
+        if (!curRow) return jsonResp({ ok: false, error: "User not found" }, 404);
+        const balBefore = Number(curRow.credits || 0);
+        const balAfter = Math.max(0, balBefore + delta);
+        await db.prepare("UPDATE users SET credits = ? WHERE id = ?").bind(balAfter, uid).run();
+        await db.prepare("INSERT INTO wallet_transactions(user_id,kind,amount,balance_before,balance_after,note,created_at) VALUES(?,?,?,?,?,?,?)").bind(uid, kind, amt, balBefore, balAfter, note, nowIso()).run();
+        const row = await db.prepare("SELECT id,username,credits,is_active FROM users WHERE id = ?").bind(uid).first();
+        return jsonResp({ ok: true, user: row || null, kind, amount: amt, balance_before: balBefore, balance_after: balAfter });
+      }
+      if (path === "/api/admin/toggle_user") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const uid = Number(body.user_id || 0);
+        const active = body.is_active ? 1 : 0;
+        const targetRow = await db.prepare("SELECT username, email FROM users WHERE id = ?").bind(uid).first();
+        if (targetRow && isSuperAdmin(targetRow, env) && !active) {
+          await db.prepare("UPDATE users SET is_active = 1, role = 'admin' WHERE id = ?").bind(uid).run();
+          return jsonResp({ ok: false, error: "Hardcoded Admin cannot be suspended." }, 403);
+        }
+        await db.prepare("UPDATE users SET is_active = ? WHERE id = ?").bind(active, uid).run();
+        if (active && targetRow) {
+          await db.prepare("DELETE FROM login_attempts WHERE bucket IN (?, ?)").bind(`user:${targetRow.username}`, `user:${targetRow.email}`).run();
+        }
+        return jsonResp({ ok: true });
+      }
+      if (path === "/api/admin/create_user") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const username = String(body.username || "").trim().toLowerCase();
+        const email = String(body.email || `${username}@khmer-chess.user`).trim().toLowerCase();
+        const password = String(body.password || randomToken(10));
+        const credits = Math.floor(Number(body.credits ?? 100));
+        const apiKey = "kc_live_" + randomHex(16);
+        const now = nowIso();
+        const pwHash = await hashPassword(password);
+        try {
+          await db.prepare("INSERT INTO users(username,email,password_hash,api_key,credits,role,is_active,auth_provider,created_at,last_seen_at) VALUES(?,?,?,?,?,'user',0,'local',?,?)").bind(username, email, pwHash, apiKey, credits, now, now).run();
+        } catch {
+          return jsonResp({ ok: false, error: "User already exists" }, 409);
+        }
+        return jsonResp({ ok: true, username, api_key: apiKey, credits, is_active: false });
+      }
+      if (path === "/api/admin/settings") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const now = nowIso();
+        const updates = {
+          credits_per_usd: String(Math.max(1, Math.floor(Number(body.credits_per_usd ?? 1e4)))),
+          platform_fee_pct: String(Math.max(0, Math.min(500, Number(body.platform_fee_pct ?? 15)))),
+          starter_credits: String(Math.max(0, Math.floor(Number(body.starter_credits ?? 0)))),
+          max_login_attempts: String(Math.max(1, Math.min(20, Math.floor(Number(body.max_login_attempts ?? 5))))),
+          lockout_minutes: String(Math.max(1, Math.min(1440, Math.floor(Number(body.lockout_minutes ?? 15)))))
+        };
+        for (const [k, v] of Object.entries(updates)) {
+          if (Number.isNaN(Number(v))) return jsonResp({ ok: false, error: "Invalid setting values" }, 400);
+          await db.prepare("INSERT INTO system_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(k, v, now).run();
+        }
+        for (const kf of PROVIDER_KEY_FIELDS) {
+          if (kf in body && String(body[kf] || "").trim()) {
+            await db.prepare("INSERT INTO system_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(kf, String(body[kf]).trim(), now).run();
+          }
+        }
+        if (body.apply_fee_all) {
+          await db.prepare("UPDATE price_book SET fee_pct = ?, updated_at = ?").bind(Number(updates.platform_fee_pct), now).run();
+        }
+        const st = await getSettings(db, env);
+        return jsonResp({ ok: true, settings: st });
+      }
+      if (path === "/api/admin/price_book") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const model = String(body.model || "").trim();
+        if (!model) return jsonResp({ ok: false, error: "Model is required" }, 400);
+        const pIn = Math.max(0, Number(body.input_per_1m ?? 0));
+        const pCached = Math.max(0, Number(body.cached_input_per_1m ?? 0));
+        const pOut = Math.max(0, Number(body.output_per_1m ?? 0));
+        const feePct = Math.max(0, Math.min(500, Number(body.fee_pct ?? 15)));
+        if ([pIn, pCached, pOut, feePct].some((x) => Number.isNaN(x))) {
+          return jsonResp({ ok: false, error: "Invalid numeric pricing values" }, 400);
+        }
+        const isEnabled = body.is_enabled === void 0 ? 1 : body.is_enabled ? 1 : 0;
+        const source = String(body.source || "kie.ai").trim().slice(0, 32);
+        await db.prepare(
+          "INSERT INTO price_book(model,input_per_1m,cached_input_per_1m,output_per_1m,fee_pct,source,is_enabled,updated_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(model) DO UPDATE SET input_per_1m=excluded.input_per_1m, cached_input_per_1m=excluded.cached_input_per_1m, output_per_1m=excluded.output_per_1m, fee_pct=excluded.fee_pct, source=excluded.source, is_enabled=excluded.is_enabled, updated_at=excluded.updated_at"
+        ).bind(model, pIn, pCached, pOut, feePct, source, isEnabled, nowIso()).run();
+        return jsonResp({ ok: true, model, input_per_1m: pIn, cached_input_per_1m: pCached, output_per_1m: pOut, fee_pct: feePct, is_enabled: Boolean(isEnabled) });
+      }
+      if (path === "/api/admin/price_book/delete") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const model = String(body.model || "").trim();
+        await db.prepare("DELETE FROM price_book WHERE model = ?").bind(model).run();
+        return jsonResp({ ok: true });
+      }
+      if (path === "/api/admin/price_book/toggle") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const model = String(body.model || "").trim();
+        const isEnabled = body.is_enabled ? 1 : 0;
+        await db.prepare("UPDATE price_book SET is_enabled = ?, updated_at = ? WHERE model = ?").bind(isEnabled, nowIso(), model).run();
+        return jsonResp({ ok: true, model, is_enabled: Boolean(isEnabled) });
+      }
+      if (path === "/api/admin/test_model") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const model = String(body.model || "").trim();
+        if (!model) return jsonResp({ ok: false, error: "Model is required" }, 400);
+        const t0 = Date.now();
+        try {
+          const [statusCode, parsed] = await callUpstreamModel(db, env, model, {
+            model,
+            messages: [{ role: "user", content: "Reply OK" }],
+            max_tokens: 6,
+            temperature: 0
+          });
+          const latMs = Date.now() - t0;
+          const reply = String(parsed?.choices?.[0]?.message?.content || "").trim().slice(0, 40);
+          return jsonResp({ ok: true, status: statusCode, latency_ms: latMs, reply: reply || "OK" });
+        } catch (e) {
+          return jsonResp({ ok: false, status: 0, latency_ms: Date.now() - t0, error: e?.message || String(e) });
+        }
+      }
+      if (path === "/api/admin/unlock_bucket") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const bucket = String(body.bucket || "").trim();
+        if (bucket === "__all__") {
+          await db.prepare("DELETE FROM login_attempts").run();
+        } else {
+          await db.prepare("DELETE FROM login_attempts WHERE bucket = ?").bind(bucket).run();
+        }
+        return jsonResp({ ok: true });
+      }
+      if (path === "/api/admin/stock") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const kind = String(body.kind || "in").trim().toLowerCase();
+        if (kind !== "in" && kind !== "out") return jsonResp({ ok: false, error: "kind must be 'in' or 'out'" }, 400);
+        const provider = String(body.provider || "kie.ai").trim().slice(0, 32);
+        const usd = Math.max(0, Number(body.usd_amount || 0));
+        const pcr = Math.max(0, Number(body.provider_credits || 0));
+        if (Number.isNaN(usd) || Number.isNaN(pcr)) return jsonResp({ ok: false, error: "Invalid numeric values" }, 400);
+        const note = String(body.note || "").trim().slice(0, 120);
+        const crRate = (await getSettings(db, env)).credits_per_usd;
+        const appCr = Math.round(usd * crRate);
+        await db.prepare("INSERT INTO stock_ledger(kind,provider,usd_amount,provider_credits,app_credits,note,created_at) VALUES(?,?,?,?,?,?,?)").bind(kind, provider, usd, pcr, appCr, note, nowIso()).run();
+        return jsonResp({ ok: true, kind, usd_amount: usd, provider_credits: pcr, app_credits: appCr });
+      }
+      if (path === "/ai/cloud_proxy") {
+        const providerId = String(body.provider || "").trim().toLowerCase();
+        const targetUrl = String(body.url || "").trim();
+        const reqMethod = String(body.method || "POST").toUpperCase();
+        const reqHeaders = body.headers || {};
+        const rawReqPayload = body.payload || {};
+        const chessCtx = body.ping ? null : enhanceChessRequest(rawReqPayload);
+        const reqPayload = chessCtx ? chessCtx.payload : rawReqPayload;
+        const t0 = Date.now();
+        if (providerId === "khmer_credits") {
+          const isPing = Boolean(body.ping);
+          const tok = (request.headers.get("X-Session-Token") || "").trim();
+          const kcKey = (request.headers.get("X-KC-Key") || "").trim();
+          const u = await getUserByTokenOrKey(db, tok, kcKey);
+          if (!u) return jsonResp({ ok: false, status: 401, error: "Please sign in or enter your kc_live_ key." });
+          const isAdm = isSuperAdmin(u, env);
+          if (!isAdm && !u.is_active) return jsonResp({ ok: false, status: 403, error: "Account suspended." });
+          const reqModel = String(reqPayload?.model || "").trim();
+          const enabledModels = await getEnabledModels(db, env);
+          if (enabledModels.length && !enabledModels.includes(reqModel)) {
+            return jsonResp({ ok: false, status: 403, error: `Model '${reqModel}' is not enabled in the Admin Price Book.` });
+          }
+          if (isPing) {
+            try {
+              const [statusCode] = await callUpstreamModel(db, env, reqModel, {
+                model: reqModel,
+                messages: [{ role: "user", content: "Reply OK" }],
+                max_tokens: 4,
+                temperature: 0
+              });
+              return jsonResp({ ok: true, status: statusCode, latency_ms: Date.now() - t0, ping: true });
+            } catch (e) {
+              return jsonResp({ ok: false, status: 0, error: e?.message || String(e), ping: true });
+            }
+          }
+          if (!isAdm) {
+            const estIn = estimatePromptTokens(reqPayload);
+            const estMin = (await calculateCreditCost(db, env, reqModel, estIn, 0, 64)).credits_used;
+            if (Number(u.credits || 0) < estMin) {
+              return jsonResp({ ok: false, status: 402, error: `Out of credits (need at least ~${estMin} credits for ${reqModel}) \u2014 please top up or use your own API key.` });
+            }
+          }
+          try {
+            const [statusCode, parsed] = await callUpstreamModel(db, env, reqModel, reqPayload);
+            guardChessResponse(parsed, chessCtx);
+            const latMs = Date.now() - t0;
+            const modelName = String(reqPayload?.model || "cloud-ai");
+            const [pTok, cachedTok, cTok, tokSrc] = extractTokenUsage(parsed, reqPayload);
+            const calc = await calculateCreditCost(db, env, modelName, pTok, cachedTok, cTok);
+            const chargedCredits = isAdm ? 0 : calc.credits_used;
+            if (isAdm) {
+              await db.prepare("UPDATE users SET total_moves = total_moves + 1, last_seen_at = ? WHERE id = ?").bind(nowIso(), u.id).run();
+            } else {
+              await db.prepare("UPDATE users SET credits = MAX(0, credits - ?), total_moves = total_moves + 1, last_seen_at = ? WHERE id = ?").bind(chargedCredits, nowIso(), u.id).run();
+            }
+            await db.prepare(
+              "INSERT INTO usage_logs(user_id,model,credits_used,latency_ms,created_at,prompt_tokens,cached_tokens,completion_tokens,base_cost_usd,fee_usd,total_cost_usd,token_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
+            ).bind(u.id, modelName, chargedCredits, latMs, nowIso(), pTok, cachedTok, cTok, calc.base_cost_usd, calc.fee_usd, calc.total_cost_usd, tokSrc).run();
+            const leftRow = isAdm ? null : await db.prepare("SELECT credits FROM users WHERE id = ?").bind(u.id).first();
+            return jsonResp({
+              ok: true,
+              status: statusCode,
+              data: parsed,
+              credits_left: leftRow ? leftRow.credits : null,
+              credits_used: chargedCredits,
+              unlimited: isAdm,
+              billing: {
+                prompt_tokens: pTok,
+                cached_tokens: cachedTok,
+                completion_tokens: cTok,
+                token_source: tokSrc,
+                base_cost_usd: calc.base_cost_usd,
+                fee_pct: calc.fee_pct,
+                total_cost_usd: calc.total_cost_usd
+              }
+            });
+          } catch (e) {
+            return jsonResp({ ok: false, status: 0, error: e?.message || String(e) });
+          }
+        }
+        const byokKey = (request.headers.get("X-BYOK-Key") || "").trim();
+        const isRayuKey = byokKey.startsWith("rayu_sk_");
+        let effectiveUrl = targetUrl;
+        if (isRayuKey) {
+          effectiveUrl = "https://gateway.rayucode.com/v1/chat/completions";
+        }
+        let host = "";
+        try {
+          host = new URL(effectiveUrl).hostname.toLowerCase();
+        } catch {
+        }
+        if (!ALLOWED_BYOK_HOSTS.has(host)) {
+          return jsonResp({ ok: false, error: `Blocked proxy host: ${host}` }, 400);
+        }
+        const hdrs = { "User-Agent": "KhmerChess3D/1.0" };
+        for (const [k, v] of Object.entries(reqHeaders)) {
+          if (typeof k === "string" && typeof v === "string") hdrs[k] = v;
+        }
+        if (byokKey && !Object.keys(hdrs).some((k) => ["authorization", "x-api-key"].includes(k.toLowerCase()))) {
+          if (host === "api.anthropic.com") {
+            hdrs["x-api-key"] = byokKey;
+            if (!Object.keys(hdrs).some((k) => k.toLowerCase() === "anthropic-version")) {
+              hdrs["anthropic-version"] = "2023-06-01";
+            }
+          } else {
+            hdrs["Authorization"] = `Bearer ${byokKey}`;
+          }
+        }
+        let outPayload = reqPayload;
+        if (host === "gateway.rayucode.com" && reqPayload && typeof reqPayload === "object" && Array.isArray(reqPayload.messages)) {
+          outPayload = { ...reqPayload };
+          const thinkOff = !outPayload.reasoning_effort || outPayload.reasoning_effort === "none";
+          if (thinkOff) {
+            delete outPayload.reasoning_effort;
+            outPayload.thinking = { type: "disabled" };
+            const mt = Number(outPayload.max_tokens || 0);
+            if (!mt || mt < 1000) outPayload.max_tokens = 1000;
+          } else {
+            const mt = Number(outPayload.max_tokens || 0);
+            if (!mt || mt < 8000) outPayload.max_tokens = 8000;
+          }
+        }
+        try {
+          const resp = await fetch(effectiveUrl, {
+            method: reqMethod,
+            headers: hdrs,
+            body: outPayload !== void 0 && reqMethod !== "GET" ? JSON.stringify(outPayload) : void 0
+          });
+          const rawResp = await resp.text();
+          if (!resp.ok) {
+            return jsonResp({ ok: false, status: resp.status, error: rawResp.slice(0, 400) || `HTTP ${resp.status}` });
+          }
+          const upData = parseUpstreamResponse(rawResp);
+          try {
+            const msg = upData?.choices?.[0]?.message;
+            if (msg && !msg.content && typeof msg.reasoning_content === "string") {
+              const found = msg.reasoning_content.match(/\{[^{}]*"move"[^{}]*\}/g);
+              if (found && found.length) msg.content = found[found.length - 1];
+            }
+          } catch {
+          }
+          guardChessResponse(upData, chessCtx);
+          return jsonResp({ ok: true, status: resp.status, data: upData });
+        } catch (e) {
+          return jsonResp({ ok: false, status: 0, error: e?.message || String(e) });
+        }
+      }
+      return jsonResp({ ok: false, error: "Unknown endpoint" }, 404);
+    }
+    return env.ASSETS.fetch(request);
+  }
+};
+export {
+  index_default as default
+};

@@ -1,0 +1,28 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+.dev.vars
+!.dev.vars.example
+
+# Private Wrangler config with real account/database IDs
+wrangler.toml
+wrangler.json
+wrangler.jsonc
+!wrangler.example.jsonc
+
+# Certificates, private keys, and local databases
+*.key
+*.pem
+*.crt
+*.p12
+*.db
+*.sqlite
+*.sqlite3
+
+# Dependencies & build artifacts
+node_modules/
+.wrangler/
+dist/
+.DS_Store
+Thumbs.db

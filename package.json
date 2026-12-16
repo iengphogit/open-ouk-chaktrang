@@ -1,0 +1,17 @@
+{
+  "name": "open-ouk-chaktrang",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Open Ouk Chaktrang — 3D Khmer Chess with Ouk Chaktrang tactical AI engine, BYOK cloud AI providers, bilingual Khmer/English labels, and Cloudflare Workers deployment.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute open-ouk-chaktrang --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute open-ouk-chaktrang --remote --file=./schema.sql",
+    "check": "node --check src/index.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

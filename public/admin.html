@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Control Panel · អុកចត្រង្គ - Ouk Chaktrang</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%232b1e16'/%3E%3Cpath d='M18 4.5L19.6 10.5L23.5 13L21 15.8L22.2 24.5L25 27.5V29.5H11V27.5L13.8 24.5L15 15.8L12.5 13L16.4 10.5Z' fill='%23e5b45b'/%3E%3Cpath d='M9.5 31H26.5' stroke='%23e5b45b' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M7 9.5L8.2 12.2L10.8 13.3L8.2 14.4L7 17L5.8 14.4L3.2 13.3L5.8 12.2Z' fill='%23ffd984'/%3E%3Cpath d='M29.2 7.5L30.2 9.8L32.5 10.8L30.2 11.8L29.2 14L28.2 11.8L26 10.8L28.2 9.8Z' fill='%23ffd984'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f5eee0;--card:#fbf6ea;--surface:#fffaf0;--surface-2:#f0e7d5;--ink:#2b1e16;--muted:#6d5c49;--gold:#a97625;--line:#dfd2bc;--border:#cbb99a;--ok:#1d6b38;--ok-bg:#e4f5ea;--err:#9b1c1c;--err-bg:#fde9e7;--btn-p-bg:#2b1e16;--btn-p-ink:#fdf7ea}
+:root[data-theme="dark"]{--bg:#120e0b;--card:#1b1511;--surface:#241c16;--surface-2:#2c221b;--ink:#f5eee0;--muted:#b2a28e;--gold:#e5b45b;--line:#33281f;--border:#47382c;--ok:#4ade80;--ok-bg:rgba(34,197,94,.16);--err:#f87171;--err-bg:rgba(248,113,113,.16);--btn-p-bg:#e5b45b;--btn-p-ink:#1a130e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;transition:background .15s,color .15s}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 64px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:16px}
+h1{margin:0;font-family:Georgia,serif;font-weight:400;font-size:24px}
+h2{margin:0;font-size:18px;font-weight:600}
+h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.nav-btn{padding:8px 15px;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+.nav-btn:hover{border-color:var(--gold)}
+.nav-btn[aria-current="page"]{background:var(--btn-p-bg);color:var(--btn-p-ink);border-color:var(--btn-p-bg)}
+.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.page-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+.kpi small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:4px}
+.kpi strong{font-size:22px;font-weight:700}
+.kpi .sub{font-size:11.5px;color:var(--muted);margin-top:3px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:16px}
+.field{display:grid;gap:5px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px}
+button{padding:7px 14px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.primary{background:var(--btn-p-bg);color:var(--btn-p-ink);border-color:var(--btn-p-bg)}
+button.danger{background:var(--err-bg);color:var(--err);border-color:rgba(248,113,113,.38)}
+button.ghost{background:transparent;border-color:transparent;color:var(--gold);padding:4px 8px}
+button.ghost:hover{text-decoration:underline;border-color:transparent}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:var(--surface-2);color:var(--ink);padding:2px 6px;border-radius:5px}
+.badge{padding:2px 9px;border-radius:12px;font-size:11px;font-weight:700;display:inline-block}
+.badge.on{background:var(--ok-bg);color:var(--ok)}
+.badge.off{background:var(--err-bg);color:var(--err)}
+.badge.admin{background:#fef3c7;color:#92400e;border:1px solid #e5b45b}
+:root[data-theme="dark"] .badge.admin{background:rgba(229,180,91,.18);color:#ffd984;border-color:rgba(229,180,91,.5)}
+.kv{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);gap:12px}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--muted);font-size:13px}
+.kv strong{font-size:13.5px}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fdf7ea;padding:10px 16px;border-radius:10px;font-size:12.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:99}
+.ec-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ec-pill{padding:5px 11px;border-radius:14px;border:1px solid #d4c4a8;background:#fffaf0;color:var(--muted);font-size:11.5px;font-weight:600;cursor:pointer;transition:all .15s}
+.ec-pill:hover{border-color:var(--gold);color:var(--ink)}
+.ec-pill[aria-pressed="true"]{background:var(--ink);color:#fdf7ea;border-color:var(--ink)}
+.ec-stage{background:#18130f;border:1px solid #35291f;border-radius:12px;padding:16px;color:#f5eee0;position:relative;overflow:hidden}
+.ec-stage-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.ec-stage-title{font-size:14px;font-weight:700;color:#fdf7ea}
+.ec-stage-sub{font-size:11.5px;color:#b8a892}
+.ec-grid9{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px}
+.ec-mini{background:#18130f;border:1.5px solid #35291f;border-radius:11px;padding:12px;color:#f5eee0;cursor:pointer;transition:border-color .15s,transform .15s}
+.ec-mini:hover{border-color:#e5b45b;transform:translateY(-1px)}
+.ec-mini.active{border-color:#e5b45b;box-shadow:0 0 0 1px rgba(229,180,91,.35)}
+.ec-mini-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;font-weight:700;color:#fdf7ea}
+.ec-svg{width:100%;height:auto;display:block;overflow:visible}
+.ec-svg .ec-hover{transition:opacity .15s,filter .15s;cursor:pointer}
+.ec-svg .ec-hover:hover{opacity:1;filter:brightness(1.22)}
+.ec-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11px;color:#c7b8a3}
+.ec-legend span{display:inline-flex;align-items:center;gap:5px}
+.ec-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.ec-tip{position:fixed;pointer-events:none;background:#0f0c0a;color:#fdf7ea;border:1px solid #e5b45b;padding:7px 11px;border-radius:8px;font-size:11.5px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:120;white-space:nowrap}
+.modal-back{position:fixed;inset:0;background:rgba(15,12,10,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;z-index:200}
+.modal-back[hidden]{display:none!important}
+.modal-card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;padding:20px;max-width:440px;width:100%;box-shadow:0 18px 48px rgba(0,0,0,.32)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>អុកចត្រង្គ - Ouk Chaktrang · Admin</h1>
+      <small style="color:var(--muted)">Control Panel &amp; Reporting</small>
+    </div>
+    <div class="row">
+      <select id="theme-select" aria-label="Theme" style="font-size:12px;padding:6px 10px;border-radius:16px">
+        <option value="system">🖥 System</option>
+        <option value="light">☀ Light</option>
+        <option value="dark">🌙 Dark</option>
+      </select>
+      <a href="/" style="text-decoration:none"><button>← Open Game</button></a>
+      <button id="btn-refresh">↻ Refresh</button>
+      <button id="btn-signout" hidden>Sign Out</button>
+    </div>
+  </header>
+
+  <div id="login-card" class="card">
+    <h3>Admin Sign In (Google OAuth Only)</h3>
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">Password admin login is disabled. Sign in with an authorized Google account configured in <code>KC_ADMIN_EMAILS</code>.</p>
+    <div class="row">
+      <button id="btn-google-admin" class="primary" style="padding:9px 16px">Continue with Google</button>
+      <span id="login-msg" style="font-size:12.5px;color:var(--err)"></span>
+    </div>
+  </div>
+
+  <div id="main-area" hidden>
+    <!-- CLEAN TOP MENU: DASHBOARD FIRST -->
+    <nav class="nav" aria-label="Admin menu">
+      <button class="nav-btn" data-page="dashboard" aria-current="page">Dashboard</button>
+      <button class="nav-btn" data-page="users">Users</button>
+      <button class="nav-btn" data-page="pricing">Price Book</button>
+      <button class="nav-btn" data-page="stock">Stock &amp; Packages</button>
+      <button class="nav-btn" data-page="ledger">Usage &amp; Security</button>
+      <button class="nav-btn" data-page="settings">Settings</button>
+    </nav>
+
+    <!-- 1. DASHBOARD REPORT (READ-ONLY) -->
+    <section id="page-dashboard">
+      <div class="kpis">
+        <div class="kpi"><small>Total Users</small><strong id="kpi-users">0</strong><div class="sub" id="kpi-users-sub">0 active</div></div>
+        <div class="kpi"><small>AI Moves / Calls</small><strong id="kpi-calls">0</strong><div class="sub" id="kpi-credits-sub">0 credits billed</div></div>
+        <div class="kpi"><small>Tokens Processed</small><strong id="kpi-tokens">0</strong><div class="sub" id="kpi-tokens-sub">0 in · 0 out</div></div>
+        <div class="kpi"><small>Platform Billing (USD)</small><strong id="kpi-billed">$0.0000</strong><div class="sub" id="kpi-profit-sub">Base $0.0000 · Fee $0.0000</div></div>
+      </div>
+
+      <div class="card">
+        <div class="page-head" style="margin-bottom:10px">
+          <div>
+            <h3>Analytics Charts (EvilCharts · 9 Styles)</h3>
+            <small style="color:var(--muted)">Saved automatically to browser local storage</small>
+          </div>
+          <div class="row">
+            <select id="ec-chart-select" aria-label="Chart style" style="font-size:12px;padding:6px 10px"></select>
+            <select id="ec-metric" aria-label="Chart metric" style="font-size:12px;padding:6px 10px">
+              <option value="tokens">Tokens (In / Out)</option>
+              <option value="calls">AI Moves / Calls</option>
+              <option value="usd">Billing (Base + 15% Fee $)</option>
+              <option value="credits">Credits Billed</option>
+            </select>
+            <button id="ec-layout-btn" style="font-size:12px;padding:6px 12px">⊞ View All 9</button>
+          </div>
+        </div>
+        <div id="ec-canvas"></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="page-head"><h3>Active Model Rates (Kie.ai + Fee)</h3><button class="ghost" onclick="go('pricing')">View Price Book →</button></div>
+          <table>
+            <thead><tr><th>Model</th><th>User Rate (In / Out)</th><th>Fee</th></tr></thead>
+            <tbody id="dash-models-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="page-head"><h3>Recent AI Activity</h3><button class="ghost" onclick="go('ledger')">View Full Ledger →</button></div>
+          <table>
+            <thead><tr><th>User</th><th>Model</th><th>Tokens</th><th>Credits</th></tr></thead>
+            <tbody id="dash-logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2A. USERS LIST (READ-ONLY FIRST, SEPARATED: USERS | ADMINS) -->
+    <section id="page-users" hidden>
+      <div class="card" style="overflow-x:auto">
+        <div class="page-head">
+          <div class="row" style="gap:10px">
+            <h2>Accounts</h2>
+            <div class="row" role="tablist" aria-label="Account role filter">
+              <button class="nav-btn" id="utab-normal" data-utab="user" aria-current="page">Users (<span id="user-normal-count">0</span>)</button>
+              <button class="nav-btn" id="utab-admin" data-utab="admin">Admins (<span id="user-admin-count">0</span>)</button>
+            </div>
+          </div>
+          <div class="row">
+            <input id="user-search" type="search" placeholder="Search accounts…" style="min-width:200px">
+            <button class="primary" onclick="go('user-create')">+ New User</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>Auth</th><th>Credits</th><th>Moves</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2B. CREATE USER (DEDICATED SUB-PAGE) -->
+    <section id="page-user-create" hidden>
+      <div class="card">
+        <div class="page-head">
+          <h2>Create User Account</h2>
+          <button onclick="go('users')">← Back to Users</button>
+        </div>
+        <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">Password-based accounts are created <strong>Inactive</strong> by default until explicitly enabled.</p>
+        <div class="form-grid">
+          <div class="field"><label for="new-user">Username *</label><input id="new-user" type="text" placeholder="username"></div>
+          <div class="field"><label for="new-email">Email (optional)</label><input id="new-email" type="email" placeholder="name@example.com"></div>
+          <div class="field"><label for="new-pw">Password (optional)</label><input id="new-pw" type="password" placeholder="Leave blank to auto-generate"></div>
+          <div class="field"><label for="new-credits">Starter Credits</label><input id="new-credits" type="number" value="0" min="0"></div>
+        </div>
+        <div class="row">
+          <button id="btn-create" class="primary">Create Account</button>
+          <button onclick="go('users')">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2C. MANAGE SINGLE USER (DEDICATED SUB-PAGE) -->
+    <section id="page-user-edit" hidden>
+      <div class="card">
+        <div class="page-head">
+          <h2 id="eu-title">Manage User</h2>
+          <button onclick="go('users')">← Back to Users</button>
+        </div>
+        <div id="eu-meta" style="margin-bottom:16px"></div>
+        <div class="grid2" style="margin-bottom:16px">
+          <div class="card" style="margin:0;border-top-width:2px">
+            <h3>Credit (+) &amp; Debit (-) Wallet</h3>
+            <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted)">Current balance: <strong id="eu-credits">0</strong> credits</p>
+            <div style="font-size:11px;font-weight:700;color:var(--ok);margin-bottom:5px;text-transform:uppercase">Credit (Add +)</div>
+            <div class="row" style="margin-bottom:10px">
+              <button onclick="askWalletTx('credit', 100)">+100 ($0.01)</button>
+              <button onclick="askWalletTx('credit', 500)">+500 ($0.05)</button>
+              <button onclick="askWalletTx('credit', 1000)">+1,000 ($0.10)</button>
+              <button class="primary" onclick="askWalletTx('credit', 10000)">+10,000 ($1.00)</button>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:var(--err);margin-bottom:5px;text-transform:uppercase">Debit (Deduct -)</div>
+            <div class="row" style="margin-bottom:12px">
+              <button class="danger" onclick="askWalletTx('debit', 100)">-100 ($0.01)</button>
+              <button class="danger" onclick="askWalletTx('debit', 500)">-500 ($0.05)</button>
+              <button class="danger" onclick="askWalletTx('debit', 1000)">-1,000 ($0.10)</button>
+            </div>
+            <div class="row">
+              <select id="eu-tx-kind" aria-label="Transaction type" style="width:105px"><option value="credit">Credit (+)</option><option value="debit">Debit (-)</option></select>
+              <input id="eu-custom-delta" type="number" min="1" placeholder="Amount" style="width:110px">
+              <input id="eu-tx-note" type="text" placeholder="Note (e.g. Paid $1, Refund)" style="flex:1;min-width:130px">
+              <button class="primary" onclick="askCustomWalletTx()">Review &amp; Apply</button>
+            </div>
+          </div>
+          <div class="card" style="margin:0;border-top-width:2px">
+            <h3>Account Access Status</h3>
+            <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)">Status: <span id="eu-status-badge"></span></p>
+            <button id="eu-toggle-btn" class="primary" onclick="doUserToggle()">Toggle Status</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <h3>User Credit / Debit History</h3>
+          <table>
+            <thead><tr><th>Time (UTC)</th><th>Type</th><th>Amount</th><th>Before → After</th><th>Note</th></tr></thead>
+            <tbody id="eu-tx-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3A. PRICE BOOK LIST (SEPARATED: ACTIVE | INACTIVE) -->
+    <section id="page-pricing" hidden>
+      <div class="card" style="overflow-x:auto">
+        <div class="page-head">
+          <div class="row" style="gap:10px">
+            <h2>Price Book</h2>
+            <div class="row" role="tablist" aria-label="Model status filter">
+              <button class="nav-btn" data-ptab="active" aria-current="page">Active (<span id="pb-active-count">0</span>)</button>
+              <button class="nav-btn" data-ptab="inactive">Inactive (<span id="pb-inactive-count">0</span>)</button>
+            </div>
+            <small style="color:var(--muted)">Rate: <strong id="credits-rate-lbl">10,000 cr = $1</strong></small>
+          </div>
+          <div class="row">
+            <button id="btn-test-all-models" onclick="testAllModels()">⚡ Test Active</button>
+            <button class="primary" onclick="openPriceEdit(null)">+ Add Model</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Status</th><th>Model ID</th><th>Health</th><th>Kie.ai Base (In / Cached / Out)</th><th>Fee</th><th>User Rate (In / Out)</th><th>Actions</th></tr></thead>
+          <tbody id="price-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3B. ADD / EDIT MODEL PRICE (DEDICATED SUB-PAGE) -->
+    <section id="page-price-edit" hidden>
+      <div class="card">
+        <div class="page-head">
+          <h2 id="ep-title">Edit Model Pricing</h2>
+          <button onclick="go('pricing')">← Back to Price Book</button>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="ep-model">Model ID * (pick from router or type)</label><input id="ep-model" list="router-models-list" type="text" placeholder="e.g. deepseek/deepseek-v4-flash"><datalist id="router-models-list"></datalist></div>
+          <div class="field"><label for="ep-in">Kie.ai Input / 1M ($)</label><input id="ep-in" type="number" step="0.001" min="0"></div>
+          <div class="field"><label for="ep-ca">Kie.ai Cached Input / 1M ($)</label><input id="ep-ca" type="number" step="0.001" min="0"></div>
+          <div class="field"><label for="ep-out">Kie.ai Output / 1M ($)</label><input id="ep-out" type="number" step="0.001" min="0"></div>
+          <div class="field"><label for="ep-fee">Platform Fee (%)</label><input id="ep-fee" type="number" step="0.5" min="0" max="500"></div>
+          <div class="field"><label for="ep-source">Provider Route</label><select id="ep-source"><option value="kie.ai">Kie.ai Direct (api.kie.ai)</option><option value="direct">Direct Provider API (deepseek/*, openai/*, gemini/*, anthropic/*)</option><option value="router">VPS Local Router</option></select></div>
+          <div class="field"><label for="ep-en">Availability</label><select id="ep-en"><option value="1">Enabled (Visible to Users)</option><option value="0">Disabled (Hidden)</option></select></div>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <button class="primary" onclick="savePriceForm()">Save Pricing</button>
+            <button onclick="go('pricing')">Cancel</button>
+          </div>
+          <button id="ep-del-btn" class="danger" onclick="deletePriceForm()" hidden>Delete Model</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3C. STOCK IN / OUT & PRODUCT PRICING PACKAGES -->
+    <section id="page-stock" hidden>
+      <div class="kpis">
+        <div class="kpi"><small>Stock In (Purchased)</small><strong id="stk-in-usd">$0.00</strong><div class="sub" id="stk-in-pcr">0 Kie credits</div></div>
+        <div class="kpi"><small>Burned (AI Usage Out)</small><strong id="stk-burn-usd">$0.0000</strong><div class="sub" id="stk-burn-pcr">0 Kie credits</div></div>
+        <div class="kpi"><small>Remaining Pool Stock</small><strong id="stk-rem-usd">$0.00</strong><div class="sub" id="stk-rem-pcr">0 Kie credits left</div></div>
+        <div class="kpi"><small>User Wallets Allocated</small><strong id="stk-alloc-cr">0</strong><div class="sub">Credits held by users</div></div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="page-head">
+          <div>
+            <h2>Product Credit Packages (Admin Review)</h2>
+            <small style="color:var(--muted)">Based on your Kie.ai cost (<strong>$5.00 = 1,000 Kie credits</strong> · $0.005/Kie cr) + <strong id="pkg-fee-lbl">15%</strong> fee</small>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Package</th><th>Sell Price</th><th>User Credits</th><th>Est. Fast Moves (<code>deepseek-v4-1-flash</code>)</th><th>Kie.ai Cost</th><th>Your Margin</th></tr></thead>
+          <tbody id="pkg-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="page-head">
+          <h3>Stock In / Stock Out Entry</h3>
+          <button class="primary" onclick="quickStockIn5()">+ Log $5.00 = 1,000 Kie Credits</button>
+        </div>
+        <div class="row" style="margin-bottom:14px">
+          <select id="stk-kind"><option value="in">Stock In (+ Top-up)</option><option value="out">Stock Out (- Adjust)</option></select>
+          <input id="stk-prov" type="text" value="kie.ai" placeholder="Provider" style="width:110px">
+          <input id="stk-usd" type="number" step="0.01" min="0" placeholder="USD ($)" style="width:105px">
+          <input id="stk-pcr" type="number" step="1" min="0" placeholder="Provider Credits" style="width:140px">
+          <input id="stk-note" type="text" placeholder="Note (e.g. Kie.ai $5 top-up)" style="min-width:200px;flex:1">
+          <button class="primary" onclick="submitStock()">Save Entry</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Time (UTC)</th><th>Type</th><th>Provider</th><th>USD</th><th>Provider Credits</th><th>App Credits Equiv.</th><th>Note</th></tr></thead>
+            <tbody id="stk-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. USAGE LEDGER & SECURITY (READ-ONLY LISTS) -->
+    <section id="page-ledger" hidden>
+      <div class="card" style="overflow-x:auto">
+        <div class="page-head"><h2>AI Usage &amp; Token Billing Ledger</h2></div>
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>User</th><th>Model</th><th>Tokens (In / Out)</th><th>Cost (Base + Fee)</th><th>Credits</th><th>Latency</th></tr></thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <div class="page-head">
+          <h3>Login Security &amp; Lockouts</h3>
+          <button class="danger" onclick="unlockBucket('__all__')">Clear All Lockouts</button>
+        </div>
+        <table>
+          <thead><tr><th>Bucket (IP / Account)</th><th>Failed Attempts</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="locks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5A. SETTINGS SUMMARY (SEPARATED: CONFIGURED | NOT CONFIGURED) -->
+    <section id="page-settings" hidden>
+      <div class="card">
+        <div class="page-head">
+          <div class="row" style="gap:10px">
+            <h2>Settings</h2>
+            <div class="row" role="tablist" aria-label="Settings filter">
+              <button class="nav-btn" data-stab="configured" aria-current="page">Configured (<span id="set-conf-count">0</span>)</button>
+              <button class="nav-btn" data-stab="unconfigured">Not Configured (<span id="set-unconf-count">0</span>)</button>
+            </div>
+          </div>
+          <button class="primary" onclick="go('settings-edit')">Edit Settings →</button>
+        </div>
+        <div id="settings-summary"></div>
+      </div>
+    </section>
+
+    <!-- 5B. EDIT SETTINGS (DEDICATED SUB-PAGE) -->
+    <section id="page-settings-edit" hidden>
+      <div class="card">
+        <div class="page-head">
+          <h2>Edit System &amp; Billing Settings</h2>
+          <button onclick="go('settings')">← Back to Settings</button>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="set-rate">Credits per $1.00 USD</label><input id="set-rate" type="number" min="1"></div>
+          <div class="field"><label for="set-fee">Default Platform Fee (%)</label><input id="set-fee" type="number" step="0.5" min="0" max="500"></div>
+          <div class="field"><label for="set-starter">Starter Credits (New Google Users)</label><input id="set-starter" type="number" min="0"></div>
+          <div class="field"><label for="set-max-att">Max Failed Login Attempts</label><input id="set-max-att" type="number" min="1" max="20"></div>
+          <div class="field"><label for="set-lock-min">Lockout Duration (Minutes)</label><input id="set-lock-min" type="number" min="1" max="1440"></div>
+          <div class="field"><label for="set-kie-key">Kie.ai API Key (<code>kie/*</code> or bare slug)</label><input id="set-kie-key" type="password" autocomplete="off" placeholder="Leave blank to keep current"></div>
+          <div class="field"><label for="set-ds-key">DeepSeek API Key (<code>deepseek/*</code>)</label><input id="set-ds-key" type="password" autocomplete="off" placeholder="Leave blank to keep current"></div>
+          <div class="field"><label for="set-oa-key">OpenAI API Key (<code>openai/*</code>)</label><input id="set-oa-key" type="password" autocomplete="off" placeholder="Leave blank to keep current"></div>
+          <div class="field"><label for="set-an-key">Anthropic API Key (<code>anthropic/*</code>)</label><input id="set-an-key" type="password" autocomplete="off" placeholder="Leave blank to keep current"></div>
+          <div class="field"><label for="set-gm-key">Google Gemini API Key (<code>gemini/*</code>)</label><input id="set-gm-key" type="password" autocomplete="off" placeholder="Leave blank to keep current"></div>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="saveSettings(false)">Save Settings</button>
+          <button onclick="saveSettings(true)">Save &amp; Apply Fee % to All Models</button>
+          <button onclick="go('settings')">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="ec-tip" class="ec-tip" hidden></div>
+<div id="confirm-modal" class="modal-back" role="dialog" aria-modal="true" aria-labelledby="cm-title" hidden>
+  <div class="modal-card">
+    <h3 id="cm-title" style="margin:0 0 8px">Confirm Action</h3>
+    <div id="cm-body" style="font-size:13px;line-height:1.5;margin-bottom:16px"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="cm-cancel">Cancel</button>
+      <button type="button" id="cm-ok" class="primary">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let sessionTok = localStorage.getItem('khmer-chess-session-v1') || '';
+let adminData = { users: [], price_book: [], logs: [], settings: {}, stats: {}, lockouts: [] };
+let activePage = 'dashboard';
+let activeUserTab = 'user';
+let activePriceTab = 'active';
+let activeSettingsTab = 'configured';
+let editingUserId = null;
+let editingModelOriginal = null;
+const $ = id => document.getElementById(id);
+
+function notify(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(notify._tm);
+  notify._tm = setTimeout(() => { t.hidden = true; }, 2800);
+}
+
+const ALL_PAGES = ['dashboard', 'users', 'user-create', 'user-edit', 'pricing', 'price-edit', 'stock', 'ledger', 'settings', 'settings-edit'];
+const PAGE_NAV_MAP = {
+  dashboard: 'dashboard',
+  users: 'users', 'user-create': 'users', 'user-edit': 'users',
+  pricing: 'pricing', 'price-edit': 'pricing',
+  stock: 'stock',
+  ledger: 'ledger',
+  settings: 'settings', 'settings-edit': 'settings'
+};
+
+window.go = page => {
+  activePage = page;
+  ALL_PAGES.forEach(p => { $('page-' + p).hidden = p !== page; });
+  const navKey = PAGE_NAV_MAP[page] || 'dashboard';
+  document.querySelectorAll('.nav-btn[data-page]').forEach(b => {
+    if (b.dataset.page === navKey) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  if (page === 'settings-edit') fillSettingsForm();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+document.querySelectorAll('.nav-btn[data-page]').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
+document.querySelectorAll('[data-utab]').forEach(b => b.addEventListener('click', () => {
+  activeUserTab = b.dataset.utab;
+  document.querySelectorAll('[data-utab]').forEach(x => {
+    if (x === b) x.setAttribute('aria-current', 'page');
+    else x.removeAttribute('aria-current');
+  });
+  renderUsersTable();
+}));
+document.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => {
+  activePriceTab = b.dataset.ptab;
+  document.querySelectorAll('[data-ptab]').forEach(x => {
+    if (x === b) x.setAttribute('aria-current', 'page');
+    else x.removeAttribute('aria-current');
+  });
+  renderPriceBookTable();
+}));
+document.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => {
+  activeSettingsTab = b.dataset.stab;
+  document.querySelectorAll('[data-stab]').forEach(x => {
+    if (x === b) x.setAttribute('aria-current', 'page');
+    else x.removeAttribute('aria-current');
+  });
+  renderSettingsSummary();
+}));
+
+async function api(url, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', 'X-Session-Token': sessionTok, ...(opts.headers || {}) };
+  const r = await fetch(url, { ...opts, headers });
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+function crToUsdStr(cr) {
+  const rate = Number(adminData.settings?.credits_per_usd || 10000);
+  const usd = Number(cr || 0) / Math.max(1, rate);
+  return usd >= 0.01 || usd === 0 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(4)}`;
+}
+
+function renderUsersTable() {
+  const q = ($('user-search')?.value || '').trim().toLowerCase();
+  const all = adminData.users || [];
+  const isAdmRow = u => Boolean(u.unlimited || u.role === 'admin');
+  const normals = all.filter(u => !isAdmRow(u));
+  const admins = all.filter(u => isAdmRow(u));
+  if ($('user-normal-count')) $('user-normal-count').textContent = normals.length;
+  if ($('user-admin-count')) $('user-admin-count').textContent = admins.length;
+  const source = activeUserTab === 'admin' ? admins : normals;
+  const list = source.filter(u => !q || `${u.username} ${u.display_name || ''} ${u.email} ${u.role}`.toLowerCase().includes(q));
+  $('users-tbody').innerHTML = list.length ? list.map(u => {
+    const isAdmin = isAdmRow(u);
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:8px">${u.avatar_url ? `<img src="${u.avatar_url}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">` : ''}<div><strong>${u.display_name || u.username}</strong> <small style="color:var(--muted)">@${u.username}</small><br><small style="color:var(--muted)">${u.email}</small></div></div></td>
+      <td><span class="badge ${isAdmin ? 'admin' : ''}">${isAdmin ? '🛡 Admin' : 'User'}</span></td>
+      <td><span class="badge ${u.auth_provider === 'google' ? 'on' : ''}">${u.auth_provider === 'google' ? 'Google OAuth' : 'Password'}</span></td>
+      <td><strong>${isAdmin ? '∞ Unlimited' : `${Number(u.credits).toLocaleString()} <small style="color:var(--muted);font-weight:500">(${crToUsdStr(u.credits)})</small>`}</strong></td>
+      <td>${u.total_moves}</td>
+      <td><span class="badge ${u.is_active ? 'on' : 'off'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
+      <td>${isAdmin ? '<span style="font-size:11.5px;color:var(--muted)">Protected</span>' : `<button onclick="openUserEdit(${u.id})">Manage →</button>`}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" style="color:var(--muted)">No ${activeUserTab === 'admin' ? 'admin' : 'user'} accounts found.</td></tr>`;
+}
+
+window.openUserEdit = uid => {
+  editingUserId = uid;
+  const u = (adminData.users || []).find(x => x.id === uid);
+  if (!u) return;
+  $('eu-title').textContent = `Manage @${u.username}`;
+  $('eu-meta').innerHTML = `
+    <div class="kv"><span>Display Name</span><strong>${u.display_name || u.username}</strong></div>
+    <div class="kv"><span>Email</span><strong>${u.email}</strong></div>
+    <div class="kv"><span>Auth Provider</span><strong>${u.auth_provider === 'google' ? 'Google OAuth' : 'Password'}</strong></div>
+    <div class="kv"><span>Total AI Moves</span><strong>${u.total_moves}</strong></div>`;
+  $('eu-credits').textContent = `${Number(u.credits).toLocaleString()} (${crToUsdStr(u.credits)})`;
+  $('eu-custom-delta').value = '';
+  if ($('eu-tx-note')) $('eu-tx-note').value = '';
+  $('eu-status-badge').innerHTML = `<span class="badge ${u.is_active ? 'on' : 'off'}">${u.is_active ? 'Active' : 'Inactive'}</span>`;
+  $('eu-toggle-btn').textContent = u.is_active ? 'Suspend Account' : 'Enable Account';
+  $('eu-toggle-btn').className = u.is_active ? 'danger' : 'primary';
+  const utxs = (adminData.wallet_logs || []).filter(w => w.user_id === u.id);
+  if ($('eu-tx-tbody')) {
+    $('eu-tx-tbody').innerHTML = utxs.length ? utxs.map(w => `<tr>
+      <td>${w.created_at}</td>
+      <td><span class="badge ${w.kind === 'credit' ? 'on' : 'off'}">${w.kind === 'credit' ? 'CREDIT +' : 'DEBIT -'}</span></td>
+      <td><strong>${w.kind === 'credit' ? '+' : '-'}${Number(w.amount).toLocaleString()}</strong> <small style="color:var(--muted)">(${crToUsdStr(w.amount)})</small></td>
+      <td>${Number(w.balance_before).toLocaleString()} → <strong>${Number(w.balance_after).toLocaleString()}</strong> <small style="color:var(--muted)">(${crToUsdStr(w.balance_after)})</small></td>
+      <td>${w.note || '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="5" style="color:var(--muted)">No credit/debit transactions yet.</td></tr>';
+  }
+  go('user-edit');
+};
+
+let pendingConfirmFn = null;
+function openConfirmModal(title, htmlBody, okLabel, isDanger, onConfirm) {
+  $('cm-title').textContent = title;
+  $('cm-body').innerHTML = htmlBody;
+  $('cm-ok').textContent = okLabel || 'Confirm';
+  $('cm-ok').className = isDanger ? 'danger' : 'primary';
+  pendingConfirmFn = onConfirm;
+  $('confirm-modal').hidden = false;
+}
+$('cm-cancel')?.addEventListener('click', () => { $('confirm-modal').hidden = true; pendingConfirmFn = null; });
+$('confirm-modal')?.addEventListener('click', e => { if (e.target === $('confirm-modal')) { $('confirm-modal').hidden = true; pendingConfirmFn = null; } });
+$('cm-ok')?.addEventListener('click', async () => {
+  const fn = pendingConfirmFn;
+  $('confirm-modal').hidden = true;
+  pendingConfirmFn = null;
+  if (fn) await fn();
+});
+
+window.askWalletTx = (kind, amount, customNote) => {
+  const u = (adminData.users || []).find(x => x.id === editingUserId);
+  if (!u || !amount || amount <= 0) return;
+  const curBal = Number(u.credits || 0);
+  const nextBal = kind === 'debit' ? Math.max(0, curBal - amount) : (curBal + amount);
+  const note = (customNote !== undefined ? customNote : ($('eu-tx-note')?.value || '')).trim();
+  const isDebit = kind === 'debit';
+  openConfirmModal(
+    isDebit ? '⚠ Confirm Debit (Deduct Credits)' : 'Confirm Credit (Add Credits)',
+    `<div class="kv"><span>Account</span><strong>@${u.username} (${u.email})</strong></div>
+     <div class="kv"><span>Action</span><strong style="color:${isDebit ? 'var(--err)' : 'var(--ok)'}">${isDebit ? 'DEBIT -' : 'CREDIT +'}${Number(amount).toLocaleString()} cr (${crToUsdStr(amount)})</strong></div>
+     <div class="kv"><span>Balance Change</span><strong>${curBal.toLocaleString()} (${crToUsdStr(curBal)}) → ${nextBal.toLocaleString()} (${crToUsdStr(nextBal)})</strong></div>
+     ${note ? `<div class="kv"><span>Note</span><strong>${note}</strong></div>` : ''}`,
+    isDebit ? `Confirm Debit -${Number(amount).toLocaleString()}` : `Confirm Credit +${Number(amount).toLocaleString()}`,
+    isDebit,
+    async () => {
+      const res = await api('/api/admin/topup', { method: 'POST', body: JSON.stringify({ user_id: u.id, kind, amount, note }) });
+      if (res.ok) {
+        notify(`${isDebit ? 'Debited -' : 'Credited +'}${Number(amount).toLocaleString()} credits`);
+        await loadAdmin();
+        openUserEdit(u.id);
+      } else notify(res.data?.error || 'Transaction failed');
+    }
+  );
+};
+window.askCustomWalletTx = () => {
+  const kind = $('eu-tx-kind')?.value || 'credit';
+  const amt = Math.abs(Math.trunc(Number($('eu-custom-delta')?.value || 0)));
+  if (!amt || amt <= 0) { notify('Enter a positive amount'); return; }
+  askWalletTx(kind, amt, $('eu-tx-note')?.value || '');
+};
+window.doUserToggle = () => {
+  const u = (adminData.users || []).find(x => x.id === editingUserId);
+  if (!u) return;
+  const nextActive = !u.is_active;
+  openConfirmModal(
+    nextActive ? 'Enable User Account' : '⚠ Suspend User Account',
+    `<p style="margin:0">Are you sure you want to <strong>${nextActive ? 'enable' : 'suspend'}</strong> <strong>@${u.username}</strong> (${u.email})?</p>`,
+    nextActive ? 'Confirm Enable' : 'Confirm Suspend',
+    !nextActive,
+    async () => {
+      const res = await api('/api/admin/toggle_user', { method: 'POST', body: JSON.stringify({ user_id: u.id, is_active: nextActive }) });
+      if (res.ok) { notify(nextActive ? 'Account enabled' : 'Account suspended'); await loadAdmin(); openUserEdit(u.id); }
+    }
+  );
+};
+
+window.openPriceEdit = async model => {
+  editingModelOriginal = model;
+  const cfg = adminData.settings || {};
+  const p = model ? (adminData.price_book || []).find(x => x.model === model) : null;
+  $('ep-title').textContent = p ? `Edit ${p.model}` : 'Add Model to Price Book';
+  $('ep-model').value = p ? p.model : '';
+  $('ep-model').disabled = Boolean(p);
+  $('ep-in').value = p ? p.input_per_1m : 0.12;
+  $('ep-ca').value = p ? p.cached_input_per_1m : 0;
+  $('ep-out').value = p ? p.output_per_1m : 0.48;
+  $('ep-fee').value = p ? p.fee_pct : (cfg.platform_fee_pct ?? 15);
+  if ($('ep-source')) $('ep-source').value = p ? (p.source === 'router' ? 'router' : 'kie.ai') : 'kie.ai';
+  $('ep-en').value = p ? (p.is_enabled === 0 ? '0' : '1') : '1';
+  $('ep-del-btn').hidden = !p;
+  go('price-edit');
+  if (!p) {
+    const dl = $('router-models-list');
+    if (dl && !dl.options.length) {
+      const r = await api('/api/admin/router_models');
+      if (r.ok && r.data?.models?.length) {
+        dl.innerHTML = r.data.models.map(id => `<option value="${id}"></option>`).join('');
+      }
+    }
+  }
+};
+
+window.toggleModelEnabled = async (model, nextEnabled) => {
+  const res = await api('/api/admin/price_book/toggle', { method: 'POST', body: JSON.stringify({ model, is_enabled: nextEnabled }) });
+  if (res.ok) {
+    notify(`${model}: ${nextEnabled ? 'Activated for users' : 'Deactivated'}`);
+    await loadAdmin();
+  } else notify(res.data?.error || 'Failed to update');
+};
+
+const modelHealthMap = {};
+window.testModel = async model => {
+  modelHealthMap[model] = { state: 'busy', text: 'Testing…' };
+  renderPriceBookTable();
+  const res = await api('/api/admin/test_model', { method: 'POST', body: JSON.stringify({ model }) });
+  if (res.ok && res.data?.ok) {
+    modelHealthMap[model] = { state: 'ok', text: `✓ ${res.data.latency_ms}ms` };
+    notify(`✓ ${model} is working (${res.data.latency_ms}ms)`);
+  } else {
+    const err = String(res.data?.error || `HTTP ${res.data?.status || res.status}`).slice(0, 60);
+    modelHealthMap[model] = { state: 'err', text: `✕ ${res.data?.status || 'Err'}`, title: err };
+    notify(`✕ ${model} failed: ${err}`);
+  }
+  renderPriceBookTable();
+};
+
+window.testAllModels = async () => {
+  const models = (adminData.price_book || [])
+    .filter(p => (activePriceTab === 'active' ? p.is_enabled !== 0 : p.is_enabled === 0))
+    .map(p => p.model);
+  await Promise.all(models.map(m => testModel(m)));
+};
+
+function renderPriceBookTable() {
+  const prices = adminData.price_book || [];
+  const actives = prices.filter(p => p.is_enabled !== 0);
+  const inactives = prices.filter(p => p.is_enabled === 0);
+  if ($('pb-active-count')) $('pb-active-count').textContent = actives.length;
+  if ($('pb-inactive-count')) $('pb-inactive-count').textContent = inactives.length;
+  const list = activePriceTab === 'inactive' ? inactives : actives;
+  $('price-tbody').innerHTML = list.length ? list.map(p => {
+    const m = 1 + Number(p.fee_pct || 0) / 100;
+    const en = p.is_enabled !== 0;
+    const h = modelHealthMap[p.model];
+    const hHtml = !h ? '<small style="color:var(--muted)">Not tested</small>'
+      : (h.state === 'ok' ? `<span class="badge on">${h.text}</span>`
+      : (h.state === 'err' ? `<span class="badge off" title="${(h.title || '').replace(/"/g, '&quot;')}">${h.text}</span>`
+      : `<span class="badge">${h.text}</span>`));
+    return `<tr>
+      <td><span class="badge ${en ? 'on' : 'off'}">${en ? 'Active' : 'Inactive'}</span></td>
+      <td><code>${p.model}</code></td>
+      <td>${hHtml}</td>
+      <td>$${Number(p.input_per_1m).toFixed(3)} / $${Number(p.cached_input_per_1m).toFixed(3)} / $${Number(p.output_per_1m).toFixed(3)}</td>
+      <td>+${p.fee_pct}%</td>
+      <td><strong>$${(p.input_per_1m * m).toFixed(4)} / $${(p.output_per_1m * m).toFixed(4)}</strong></td>
+      <td class="row">
+        <button onclick='testModel(${JSON.stringify(p.model)})'>⚡ Test</button>
+        <button class="${en ? 'danger' : 'primary'}" onclick='toggleModelEnabled(${JSON.stringify(p.model)}, ${en ? 'false' : 'true'})'>${en ? 'Deactivate' : 'Activate'}</button>
+        <button onclick='openPriceEdit(${JSON.stringify(p.model)})'>Edit →</button>
+      </td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" style="color:var(--muted)">No ${activePriceTab} models.</td></tr>`;
+}
+
+function renderSettingsSummary() {
+  const cfg = adminData.settings || {};
+  const coreItems = [
+    ['Credits per $1.00 USD', `<strong>${Number(cfg.credits_per_usd || 10000).toLocaleString()} credits</strong>`],
+    ['Default Platform Fee', `<strong>+${cfg.platform_fee_pct ?? 15}% on base</strong>`],
+    ['Starter Credits (New Google Sign-In)', `<strong>${Number(cfg.starter_credits ?? 0).toLocaleString()} credits</strong>`],
+    ['Max Failed Login Attempts', `<strong>${cfg.max_login_attempts ?? 5} attempts</strong>`],
+    ['Lockout Duration', `<strong>${cfg.lockout_minutes ?? 15} minutes</strong>`],
+  ];
+  const providers = [
+    ['Kie.ai Direct API Key', cfg.has_kie_key, cfg.kie_key_hint],
+    ['DeepSeek API Key', cfg.has_deepseek_key, cfg.deepseek_key_hint],
+    ['OpenAI API Key', cfg.has_openai_key, cfg.openai_key_hint],
+    ['Anthropic API Key', cfg.has_anthropic_key, cfg.anthropic_key_hint],
+    ['Google Gemini API Key', cfg.has_gemini_key, cfg.gemini_key_hint],
+  ];
+  const confRows = [
+    ...coreItems.map(([k, v]) => `<div class="kv"><span>${k}</span>${v}</div>`),
+    ...providers.filter(([, ok]) => ok).map(([name, , hint]) => `<div class="kv"><span>${name}</span><span class="badge on">✓ Configured (${hint})</span></div>`)
+  ];
+  const unconfRows = providers
+    .filter(([, ok]) => !ok)
+    .map(([name]) => `<div class="kv"><span>${name}</span><span class="badge off">Not Set</span></div>`);
+  if ($('set-conf-count')) $('set-conf-count').textContent = confRows.length;
+  if ($('set-unconf-count')) $('set-unconf-count').textContent = unconfRows.length;
+  const rows = activeSettingsTab === 'unconfigured' ? unconfRows : confRows;
+  $('settings-summary').innerHTML = rows.length
+    ? rows.join('')
+    : '<p style="color:var(--muted);margin:8px 0">All providers are configured!</p>';
+}
+
+window.savePriceForm = async () => {
+  const model = $('ep-model').value.trim();
+  if (!model) return;
+  const res = await api('/api/admin/price_book', {
+    method: 'POST',
+    body: JSON.stringify({
+      model,
+      input_per_1m: Number($('ep-in').value || 0),
+      cached_input_per_1m: Number($('ep-ca').value || 0),
+      output_per_1m: Number($('ep-out').value || 0),
+      fee_pct: Number($('ep-fee').value || 15),
+      source: $('ep-source')?.value || 'kie.ai',
+      is_enabled: $('ep-en').value === '1',
+    })
+  });
+  if (res.ok) { notify(`Saved pricing for ${model}`); await loadAdmin(); go('pricing'); }
+  else notify(res.data?.error || 'Failed to save');
+};
+
+window.deletePriceForm = async () => {
+  if (!editingModelOriginal || !confirm(`Remove ${editingModelOriginal} from Price Book?`)) return;
+  const res = await api('/api/admin/price_book/delete', { method: 'POST', body: JSON.stringify({ model: editingModelOriginal }) });
+  if (res.ok) { notify(`Removed ${editingModelOriginal}`); await loadAdmin(); go('pricing'); }
+};
+
+function fillSettingsForm() {
+  const cfg = adminData.settings || {};
+  $('set-rate').value = cfg.credits_per_usd ?? 10000;
+  $('set-fee').value = cfg.platform_fee_pct ?? 15;
+  $('set-starter').value = cfg.starter_credits ?? 0;
+  $('set-max-att').value = cfg.max_login_attempts ?? 5;
+  $('set-lock-min').value = cfg.lockout_minutes ?? 15;
+  if ($('set-kie-key')) $('set-kie-key').value = '';
+  if ($('set-ds-key')) $('set-ds-key').value = '';
+  if ($('set-oa-key')) $('set-oa-key').value = '';
+  if ($('set-an-key')) $('set-an-key').value = '';
+  if ($('set-gm-key')) $('set-gm-key').value = '';
+}
+
+window.saveSettings = async applyFeeAll => {
+  const payload = {
+    credits_per_usd: Number($('set-rate').value || 10000),
+    platform_fee_pct: Number($('set-fee').value || 15),
+    starter_credits: Number($('set-starter').value || 100),
+    max_login_attempts: Number($('set-max-att').value || 5),
+    lockout_minutes: Number($('set-lock-min').value || 15),
+    apply_fee_all: Boolean(applyFeeAll),
+  };
+  const keyMap = [['set-kie-key', 'kie_api_key'], ['set-ds-key', 'deepseek_api_key'], ['set-oa-key', 'openai_api_key'], ['set-an-key', 'anthropic_api_key'], ['set-gm-key', 'gemini_api_key']];
+  for (const [elId, field] of keyMap) {
+    const val = ($(elId)?.value || '').trim();
+    if (val) payload[field] = val;
+  }
+  const res = await api('/api/admin/settings', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) { notify(applyFeeAll ? 'Saved & applied fee % to all models' : 'Settings saved'); await loadAdmin(); go('settings'); }
+  else notify(res.data?.error || 'Error saving settings');
+};
+
+window.unlockBucket = async bucket => {
+  await api('/api/admin/unlock_bucket', { method: 'POST', body: JSON.stringify({ bucket }) });
+  notify(bucket === '__all__' ? 'Cleared all lockouts' : `Unlocked ${bucket}`);
+  loadAdmin();
+};
+
+async function loadAdmin() {
+  sessionTok = localStorage.getItem('khmer-chess-session-v1') || '';
+  const res = await api('/api/admin/users');
+  if (!res.ok) {
+    $('login-card').hidden = false;
+    $('main-area').hidden = true;
+    $('btn-signout').hidden = !sessionTok;
+    if (sessionTok) $('login-msg').textContent = res.data?.error || 'Access denied — sign in with an authorized admin account';
+    return;
+  }
+  $('login-card').hidden = true;
+  $('main-area').hidden = false;
+  $('btn-signout').hidden = false;
+  $('login-msg').textContent = '';
+
+  adminData = res.data;
+  const st = adminData.stats || {};
+  $('kpi-users').textContent = st.total_users ?? 0;
+  $('kpi-users-sub').textContent = `${st.active_users ?? 0} active`;
+  $('kpi-calls').textContent = (st.total_calls ?? 0).toLocaleString();
+  $('kpi-credits-sub').textContent = `${(st.credits_spent ?? 0).toLocaleString()} credits billed`;
+  $('kpi-tokens').textContent = ((st.total_in_tokens || 0) + (st.total_out_tokens || 0)).toLocaleString();
+  $('kpi-tokens-sub').textContent = `${(st.total_in_tokens || 0).toLocaleString()} in · ${(st.total_out_tokens || 0).toLocaleString()} out`;
+  $('kpi-billed').textContent = `$${Number(st.total_billed_usd || 0).toFixed(4)}`;
+  $('kpi-profit-sub').textContent = `Base $${Number(st.base_cost_usd || 0).toFixed(4)} · Fee $${Number(st.fee_profit_usd || 0).toFixed(4)}`;
+
+  const prices = adminData.price_book || [];
+  $('dash-models-tbody').innerHTML = prices.filter(p => p.is_enabled !== 0).map(p => {
+    const m = 1 + Number(p.fee_pct || 0) / 100;
+    return `<tr><td><code>${p.model}</code></td><td>$${(p.input_per_1m * m).toFixed(3)} / $${(p.output_per_1m * m).toFixed(3)}</td><td>+${p.fee_pct}%</td></tr>`;
+  }).join('') || '<tr><td colspan="3" style="color:var(--muted)">No enabled models</td></tr>';
+
+  const logs = adminData.logs || [];
+  $('dash-logs-tbody').innerHTML = logs.slice(0, 8).map(l => `
+    <tr><td><strong>${l.username}</strong></td><td><code>${l.model}</code></td><td>${(l.prompt_tokens || 0) + (l.completion_tokens || 0)}</td><td>${l.credits_used === 0 ? '∞' : `-${l.credits_used}`}</td></tr>
+  `).join('') || '<tr><td colspan="4" style="color:var(--muted)">No AI moves recorded yet.</td></tr>';
+
+  renderEvilCharts();
+
+  renderUsersTable();
+
+  const cfg = adminData.settings || {};
+  $('credits-rate-lbl').textContent = `${Number(cfg.credits_per_usd || 10000).toLocaleString()} credits = $1.00`;
+  renderPriceBookTable();
+
+  $('logs-tbody').innerHTML = logs.map(l => {
+    const tokStr = (l.prompt_tokens || l.completion_tokens)
+      ? `${l.prompt_tokens || 0} / ${l.completion_tokens || 0}${l.token_source === 'est' ? ' (est)' : ''}`
+      : '—';
+    const usdStr = l.total_cost_usd ? `$${Number(l.total_cost_usd).toFixed(6)}` : '—';
+    return `<tr><td>${l.created_at}</td><td><strong>${l.username}</strong></td><td><code>${l.model}</code></td><td>${tokStr}</td><td>${usdStr}</td><td>${l.credits_used === 0 ? '∞ (Admin)' : `-${l.credits_used}`}</td><td>${(l.latency_ms/1000).toFixed(1)}s</td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="color:var(--muted)">No usage logs yet.</td></tr>';
+
+  const nowS = Math.floor(Date.now() / 1000);
+  const locks = adminData.lockouts || [];
+  $('locks-tbody').innerHTML = locks.length ? locks.map(lk => {
+    const rem = Math.max(0, Number(lk.locked_until || 0) - nowS);
+    return `<tr><td><code>${lk.bucket}</code></td><td>${lk.fail_count}</td><td>${rem > 0 ? `<span class="badge off">Locked (${Math.ceil(rem/60)}m left)</span>` : '<span class="badge">Tracked</span>'}</td><td><button onclick='unlockBucket(${JSON.stringify(lk.bucket)})'>Unlock</button></td></tr>`;
+  }).join('') : '<tr><td colspan="4" style="color:var(--muted)">No failed login attempts or active lockouts.</td></tr>';
+
+  renderSettingsSummary();
+  renderStockAndPackages();
+}
+
+window.quickStockIn5 = async () => {
+  const res = await api('/api/admin/stock', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'in', provider: 'kie.ai', usd_amount: 5.0, provider_credits: 1000, note: 'Kie.ai $5.00 top-up (1,000 Kie credits)' })
+  });
+  if (res.ok) { notify('Logged Stock In: $5.00 = 1,000 Kie credits'); loadAdmin(); }
+  else notify(res.data?.error || 'Error');
+};
+
+window.submitStock = async () => {
+  const usd = Number($('stk-usd').value || 0);
+  const pcr = Number($('stk-pcr').value || 0);
+  if (usd <= 0 && pcr <= 0) { notify('Enter USD or Provider Credits'); return; }
+  const res = await api('/api/admin/stock', {
+    method: 'POST',
+    body: JSON.stringify({
+      kind: $('stk-kind').value,
+      provider: $('stk-prov').value.trim() || 'kie.ai',
+      usd_amount: usd,
+      provider_credits: pcr,
+      note: $('stk-note').value.trim(),
+    })
+  });
+  if (res.ok) {
+    $('stk-usd').value = ''; $('stk-pcr').value = ''; $('stk-note').value = '';
+    notify('Saved stock entry');
+    loadAdmin();
+  } else notify(res.data?.error || 'Error');
+};
+
+function renderStockAndPackages() {
+  const st = adminData.stock || {};
+  const cfg = adminData.settings || {};
+  const crRate = Number(cfg.credits_per_usd || 10000);
+  const feePct = Number(cfg.platform_fee_pct ?? 15);
+  if ($('stk-in-usd')) $('stk-in-usd').textContent = `$${Number(st.stock_in_usd || 0).toFixed(2)}`;
+  if ($('stk-in-pcr')) $('stk-in-pcr').textContent = `${Number(st.stock_in_provider_cr || 0).toLocaleString()} Kie credits`;
+  if ($('stk-burn-usd')) $('stk-burn-usd').textContent = `$${Number(st.burned_base_usd || 0).toFixed(4)}`;
+  if ($('stk-burn-pcr')) $('stk-burn-pcr').textContent = `${Number(st.burned_provider_cr || 0).toLocaleString()} Kie credits`;
+  if ($('stk-rem-usd')) $('stk-rem-usd').textContent = `$${Number(st.remaining_usd || 0).toFixed(4)}`;
+  if ($('stk-rem-pcr')) $('stk-rem-pcr').textContent = `${Number(st.remaining_provider_cr || 0).toLocaleString()} Kie credits left`;
+  if ($('stk-alloc-cr')) $('stk-alloc-cr').textContent = `${Number(st.allocated_user_credits || 0).toLocaleString()} (${crToUsdStr(st.allocated_user_credits || 0)})`;
+  if ($('pkg-fee-lbl')) $('pkg-fee-lbl').textContent = `${feePct}%`;
+
+  const packs = [
+    { name: 'Starter Pack', price: 1 },
+    { name: 'Club Pack', price: 5 },
+    { name: 'Master Pack', price: 10 },
+    { name: 'Grandmaster Pack', price: 25 },
+  ];
+  const mult = 1 + feePct / 100;
+  if ($('pkg-tbody')) {
+    $('pkg-tbody').innerHTML = packs.map(pk => {
+      const userCr = Math.round(pk.price * crRate);
+      const baseCost = pk.price / mult;
+      const margin = pk.price - baseCost;
+      const movesLow = Math.floor(userCr / 2);
+      const movesHigh = userCr;
+      return `<tr>
+        <td><strong>${pk.name}</strong></td>
+        <td><strong>$${pk.price.toFixed(2)}</strong></td>
+        <td>${userCr.toLocaleString()} cr</td>
+        <td>~${movesLow.toLocaleString()} – ${movesHigh.toLocaleString()} moves</td>
+        <td>$${baseCost.toFixed(2)} (${Math.round(baseCost / 0.005).toLocaleString()} Kie cr)</td>
+        <td><span class="badge on">+$${margin.toFixed(2)}</span></td>
+      </tr>`;
+    }).join('');
+  }
+  const rows = st.ledger || [];
+  if ($('stk-tbody')) {
+    $('stk-tbody').innerHTML = rows.length ? rows.map(r => `<tr>
+      <td>${r.created_at}</td>
+      <td><span class="badge ${r.kind === 'in' ? 'on' : 'off'}">${r.kind === 'in' ? 'STOCK IN' : 'STOCK OUT'}</span></td>
+      <td><code>${r.provider}</code></td>
+      <td><strong>$${Number(r.usd_amount).toFixed(2)}</strong></td>
+      <td>${Number(r.provider_credits).toLocaleString()}</td>
+      <td>${Number(r.app_credits).toLocaleString()} cr</td>
+      <td>${r.note || '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="7" style="color:var(--muted)">No stock entries yet — click "+ Log $5.00 = 1,000 Kie Credits" above to start tracking.</td></tr>';
+  }
+}
+
+$('user-search').addEventListener('input', renderUsersTable);
+$('btn-create').addEventListener('click', async () => {
+  const res = await api('/api/admin/create_user', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: $('new-user').value.trim(),
+      email: $('new-email').value.trim(),
+      password: $('new-pw').value,
+      credits: Number($('new-credits').value || 100)
+    })
+  });
+  if (res.ok) {
+    $('new-user').value = ''; $('new-email').value = ''; $('new-pw').value = '';
+    notify(`Created @${res.data.username} (Inactive)`);
+    await loadAdmin();
+    go('users');
+  } else notify(res.data?.error || 'Error creating user');
+});
+
+$('btn-google-admin').addEventListener('click', () => {
+  const w = window.open('/api/auth/google', 'kc_google_admin', 'width=500,height=640');
+  if (!w) window.location.href = '/api/auth/google';
+});
+window.addEventListener('message', ev => {
+  if (ev.origin !== window.location.origin) return;
+  if (ev.data?.type === 'kc-google-auth' && ev.data.ok && ev.data.token) {
+    sessionTok = ev.data.token;
+    localStorage.setItem('khmer-chess-session-v1', sessionTok);
+    loadAdmin();
+  }
+});
+$('btn-signout').addEventListener('click', async () => {
+  if (!confirm('Sign out and clear all sessions?')) return;
+  if (sessionTok) await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Session-Token': sessionTok } }).catch(() => {});
+  sessionTok = '';
+  localStorage.removeItem('khmer-chess-session-v1');
+  sessionStorage.clear();
+  loadAdmin();
+});
+$('btn-refresh').addEventListener('click', loadAdmin);
+
+// ── EVILCHARTS 9-STYLE ANALYTICS ENGINE (PERSISTENT IN LOCALSTORAGE) ──
+const EC_STORE_KEY = 'kc-admin-evilcharts-v1';
+const EC_CHARTS = [
+  { id: 'hatched-bar', name: '1. Hatched Bar', sub: 'Diagonal SVG pattern bars' },
+  { id: 'duotone-bar', name: '2. Duotone Bar', sub: 'Gradient fill & highlight cap' },
+  { id: 'stacked-bar', name: '3. Stacked Bar', sub: 'Paired series comparison' },
+  { id: 'glowing-line', name: '4. Glowing Line', sub: 'Neon spline with glow filter' },
+  { id: 'hatched-area', name: '5. Hatched Area', sub: 'Smooth area with diagonal hatch' },
+  { id: 'dotted-area', name: '6. Dotted Area', sub: 'Dot-matrix textured area' },
+  { id: 'rounded-donut', name: '7. Rounded Donut', sub: 'Model distribution ring' },
+  { id: 'glowing-radar', name: '8. Glowing Radar', sub: 'Multi-axis model profile' },
+  { id: 'radial-tiers', name: '9. Radial Tiers', sub: 'Concentric model progress rings' },
+];
+const EC_COLORS = ['#e5b45b', '#38bdf8', '#a78bfa', '#34d399', '#fb7185', '#f59e0b'];
+let ecState = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(EC_STORE_KEY) || '{}');
+    return {
+      chart: EC_CHARTS.some(c => c.id === s.chart) ? s.chart : 'hatched-bar',
+      metric: ['tokens', 'calls', 'usd', 'credits'].includes(s.metric) ? s.metric : 'tokens',
+      layout: s.layout === 'grid' ? 'grid' : 'single',
+    };
+  } catch (_) { return { chart: 'hatched-bar', metric: 'tokens', layout: 'single' }; }
+})();
+function saveEcState() { try { localStorage.setItem(EC_STORE_KEY, JSON.stringify(ecState)); } catch (_) {} }
+
+function ecFmt(v, metric) {
+  if (metric === 'usd') return '$' + Number(v || 0).toFixed(4);
+  if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M';
+  if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
+  return String(Math.round(v * 100) / 100);
+}
+
+function getEcSeries() {
+  const byDay = adminData.analytics?.by_day || [];
+  const byModel = adminData.analytics?.by_model || [];
+  const prices = adminData.price_book || [];
+  const m = ecState.metric;
+  const dayMap = new Map(byDay.map(d => [d.day, d]));
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const r = dayMap.get(dt) || { day: dt, calls: 0, in_tokens: 0, out_tokens: 0, base_usd: 0, fee_usd: 0, total_usd: 0, credits: 0 };
+    const lbl = dt.slice(5);
+    if (m === 'tokens') days.push({ label: lbl, v1: r.in_tokens, v2: r.out_tokens, total: r.in_tokens + r.out_tokens, n1: 'Input', n2: 'Output' });
+    else if (m === 'usd') days.push({ label: lbl, v1: r.base_usd, v2: r.fee_usd, total: r.total_usd, n1: 'Kie Base $', n2: '+15% Fee $' });
+    else if (m === 'credits') days.push({ label: lbl, v1: r.credits, v2: 0, total: r.credits, n1: 'Credits', n2: '' });
+    else days.push({ label: lbl, v1: r.calls, v2: 0, total: r.calls, n1: 'AI Moves', n2: '' });
+  }
+  const hasReal = byModel.length > 0;
+  const models = hasReal
+    ? byModel.map((r, i) => ({
+        name: r.model.replace(/^deepseek\//, ''),
+        full: r.model,
+        value: m === 'tokens' ? (r.in_tokens + r.out_tokens) : m === 'usd' ? r.total_usd : m === 'credits' ? r.credits : r.calls,
+        calls: r.calls, tokens: r.in_tokens + r.out_tokens, usd: r.total_usd, avg_ms: r.avg_ms,
+        color: EC_COLORS[i % EC_COLORS.length]
+      }))
+    : prices.map((p, i) => ({
+        name: p.model.replace(/^deepseek\//, ''),
+        full: p.model,
+        value: Number(p.output_per_1m || 0.48),
+        calls: 0, tokens: 0, usd: Number(p.output_per_1m || 0), avg_ms: 0,
+        color: EC_COLORS[i % EC_COLORS.length],
+        isRateFallback: true
+      }));
+  return { days, models, hasReal, metric: m };
+}
+
+function ecSmoothPath(pts) {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M${pts[0][0]},${pts[0][1]}`;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6, cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6, cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildEvilChartSvg(chartId, data, uid, compact) {
+  const W = compact ? 360 : 720, H = compact ? 195 : 270;
+  const pad = { l: 44, r: 18, t: 18, b: 28 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const days = data.days;
+  const maxVal = Math.max(1e-6, ...days.map(d => d.total)) * 1.15;
+  const allZero = days.every(d => d.total === 0);
+  const defs = `
+    <defs>
+      <pattern id="hatch-${uid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="7" fill="rgba(229,180,91,0.16)"/>
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#e5b45b" stroke-width="2.4"/>
+      </pattern>
+      <pattern id="hatch2-${uid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <rect width="7" height="7" fill="rgba(56,189,248,0.15)"/>
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#38bdf8" stroke-width="2.2"/>
+      </pattern>
+      <pattern id="dots-${uid}" width="8" height="8" patternUnits="userSpaceOnUse">
+        <circle cx="3" cy="3" r="1.4" fill="#e5b45b" opacity="0.65"/>
+      </pattern>
+      <linearGradient id="duo-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffd984"/><stop offset="55%" stop-color="#e5b45b"/><stop offset="100%" stop-color="#5b3d17"/>
+      </linearGradient>
+      <linearGradient id="area-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e5b45b" stop-opacity="0.45"/><stop offset="100%" stop-color="#e5b45b" stop-opacity="0.02"/>
+      </linearGradient>
+      <filter id="glow-${uid}" x="-25%" y="-25%" width="150%" height="150%">
+        <feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>`;
+
+  const gridLines = () => [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const y = pad.t + ih * (1 - f);
+    const lbl = allZero ? (f === 0 ? '0' : '') : ecFmt(maxVal * f, data.metric);
+    return `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="#2d241c" stroke-dasharray="3 4"/>
+            <text x="${pad.l - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#8f7f6b" font-size="10">${lbl}</text>`;
+  }).join('');
+
+  const xLabels = (step, offset) => days.map((d, i) =>
+    `<text x="${(pad.l + i * step + offset).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#a89882" font-size="10">${d.label}</text>`
+  ).join('');
+
+  if (chartId === 'hatched-bar' || chartId === 'duotone-bar') {
+    const step = iw / days.length;
+    const bw = Math.min(compact ? 26 : 44, step * 0.58);
+    const fill = chartId === 'hatched-bar' ? `url(#hatch-${uid})` : `url(#duo-${uid})`;
+    const bars = days.map((d, i) => {
+      const h = allZero ? 4 : Math.max(4, (d.total / maxVal) * ih);
+      const x = pad.l + i * step + (step - bw) / 2;
+      const y = pad.t + ih - h;
+      const tip = `${d.label}: ${ecFmt(d.total, data.metric)}`;
+      return `<g class="ec-hover" data-tip="${tip}">
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${fill}" stroke="#e5b45b" stroke-width="1.2"/>
+        <line x1="${(x + 3).toFixed(1)}" y1="${(y + 1).toFixed(1)}" x2="${(x + bw - 3).toFixed(1)}" y2="${(y + 1).toFixed(1)}" stroke="#fff2cc" stroke-width="2" stroke-linecap="round"/>
+      </g>`;
+    }).join('');
+    return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}${gridLines()}${bars}${xLabels(step, step / 2)}</svg>`;
+  }
+
+  if (chartId === 'stacked-bar') {
+    const step = iw / days.length;
+    const bw = Math.min(compact ? 26 : 44, step * 0.58);
+    const bars = days.map((d, i) => {
+      const h1 = allZero ? 3 : Math.max(d.v1 > 0 ? 3 : 0, (d.v1 / maxVal) * ih);
+      const h2 = allZero ? 2 : Math.max(d.v2 > 0 ? 3 : 0, (d.v2 / maxVal) * ih);
+      const x = pad.l + i * step + (step - bw) / 2;
+      const y1 = pad.t + ih - h1;
+      const y2 = y1 - h2;
+      const tip = `${d.label} · ${d.n1}: ${ecFmt(d.v1, data.metric)}${d.n2 ? ` · ${d.n2}: ${ecFmt(d.v2, data.metric)}` : ''}`;
+      return `<g class="ec-hover" data-tip="${tip}">
+        <rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h1).toFixed(1)}" rx="4" fill="url(#hatch-${uid})" stroke="#e5b45b" stroke-width="1.1"/>
+        ${h2 > 0 ? `<rect x="${x.toFixed(1)}" y="${y2.toFixed(1)}" width="${bw.toFixed(1)}" height="${h2.toFixed(1)}" rx="4" fill="url(#hatch2-${uid})" stroke="#38bdf8" stroke-width="1.1"/>` : ''}
+      </g>`;
+    }).join('');
+    return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}${gridLines()}${bars}${xLabels(step, step / 2)}</svg>`;
+  }
+
+  if (chartId === 'glowing-line' || chartId === 'hatched-area' || chartId === 'dotted-area') {
+    const step = iw / Math.max(1, days.length - 1);
+    const pts = days.map((d, i) => [pad.l + i * step, pad.t + ih - (allZero ? 4 : (d.total / maxVal) * ih)]);
+    const lineD = ecSmoothPath(pts);
+    const areaD = `${lineD} L${pts[pts.length - 1][0].toFixed(1)},${(pad.t + ih).toFixed(1)} L${pts[0][0].toFixed(1)},${(pad.t + ih).toFixed(1)} Z`;
+    const areaFill = chartId === 'hatched-area' ? `url(#hatch-${uid})` : chartId === 'dotted-area' ? `url(#dots-${uid})` : `url(#area-${uid})`;
+    const showArea = chartId !== 'glowing-line';
+    const dots = pts.map((p, i) => {
+      const tip = `${days[i].label}: ${ecFmt(days[i].total, data.metric)}`;
+      return `<circle class="ec-hover" data-tip="${tip}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${compact ? 3.8 : 4.8}" fill="#18130f" stroke="#ffd984" stroke-width="2.2"/>`;
+    }).join('');
+    return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}${gridLines()}
+      ${showArea ? `<path d="${areaD}" fill="${areaFill}"/>` : ''}
+      <path d="${lineD}" fill="none" stroke="#e5b45b" stroke-width="2.8" stroke-linecap="round" filter="url(#glow-${uid})"/>
+      ${dots}${xLabels(step, 0)}</svg>`;
+  }
+
+  if (chartId === 'rounded-donut') {
+    const cx = W * 0.36, cy = H * 0.5, R = Math.min(H * 0.36, compact ? 64 : 88), sw = compact ? 16 : 22;
+    const ms = data.models.length ? data.models : [{ name: 'No Data', value: 1, color: '#44362a' }];
+    const tot = Math.max(1e-6, ms.reduce((a, b) => a + Math.max(0.0001, b.value), 0));
+    const C = 2 * Math.PI * R;
+    let off = 0;
+    const segs = ms.map(m => {
+      const frac = Math.max(0.0001, m.value) / tot;
+      const len = Math.max(4, frac * C - 8);
+      const seg = `<circle class="ec-hover" data-tip="${m.name}: ${m.isRateFallback ? '$' + m.value + '/1M out' : ecFmt(m.value, data.metric)}" cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${m.color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+      off += frac * C;
+      return seg;
+    }).join('');
+    const leg = ms.slice(0, 5).map((m, i) =>
+      `<g transform="translate(${(W * 0.62).toFixed(1)}, ${(H * 0.22 + i * 24).toFixed(1)})">
+        <circle cx="0" cy="0" r="4.5" fill="${m.color}"/>
+        <text x="11" y="4" fill="#e8dcc8" font-size="11">${m.name}</text>
+      </g>`
+    ).join('');
+    const centerVal = data.hasReal ? ecFmt(ms.reduce((a, b) => a + b.value, 0), data.metric) : `${ms.length} Models`;
+    return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2a211a" stroke-width="${sw}"/>
+      ${segs}
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#fdf7ea" font-size="${compact ? 15 : 20}" font-weight="700">${centerVal}</text>
+      <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#9c8c77" font-size="10">${data.hasReal ? data.metric.toUpperCase() : 'PRICE BOOK'}</text>
+      ${leg}</svg>`;
+  }
+
+  if (chartId === 'glowing-radar') {
+    const cx = W * 0.5, cy = H * 0.52, R = Math.min(H * 0.38, compact ? 68 : 92);
+    const ms = (data.models.length ? data.models : [{ name: 'Flash', value: 1 }, { name: 'Chat', value: 1 }, { name: 'Pro', value: 1 }]).slice(0, 6);
+    const N = Math.max(3, ms.length);
+    const maxM = Math.max(1e-6, ...ms.map(m => m.value));
+    const rings = [0.33, 0.66, 1].map(f => `<circle cx="${cx}" cy="${cy}" r="${(R * f).toFixed(1)}" fill="none" stroke="#2f251d" stroke-dasharray="3 3"/>`).join('');
+    const axes = [], poly = [];
+    for (let i = 0; i < N; i++) {
+      const ang = -Math.PI / 2 + (i * 2 * Math.PI) / N;
+      const m = ms[i % ms.length];
+      const ax = cx + Math.cos(ang) * R, ay = cy + Math.sin(ang) * R;
+      const rVal = R * (0.25 + 0.75 * (m.value / maxM));
+      const px = cx + Math.cos(ang) * rVal, py = cy + Math.sin(ang) * rVal;
+      poly.push([px, py, m]);
+      axes.push(`<line x1="${cx}" y1="${cy}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="#2f251d"/>
+        <text x="${(cx + Math.cos(ang) * (R + 14)).toFixed(1)}" y="${(cy + Math.sin(ang) * (R + 14) + 3).toFixed(1)}" text-anchor="middle" fill="#c7b8a3" font-size="10">${m.name}</text>`);
+    }
+    const ptsStr = poly.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const dots = poly.map(p => `<circle class="ec-hover" data-tip="${p[2].name}: ${p[2].isRateFallback ? '$' + p[2].value + '/1M out' : ecFmt(p[2].value, data.metric)}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.2" fill="#ffd984"/>`).join('');
+    return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}${rings}${axes.join('')}
+      <polygon points="${ptsStr}" fill="url(#hatch-${uid})" stroke="#e5b45b" stroke-width="2.2" filter="url(#glow-${uid})"/>
+      ${dots}</svg>`;
+  }
+
+  // 9. radial-tiers
+  const cx = W * 0.36, cy = H * 0.5, maxR = Math.min(H * 0.4, compact ? 70 : 94);
+  const ms = data.models.slice(0, 4);
+  const maxM = Math.max(1e-6, ...ms.map(m => m.value));
+  const gap = compact ? 13 : 18;
+  const rings = ms.map((m, i) => {
+    const r = Math.max(16, maxR - i * gap);
+    const C = 2 * Math.PI * r;
+    const pct = 0.18 + 0.72 * (m.value / maxM);
+    const tip = `${m.name}: ${m.isRateFallback ? '$' + m.value + '/1M out' : ecFmt(m.value, data.metric)}`;
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#282019" stroke-width="${compact ? 8 : 11}"/>
+      <circle class="ec-hover" data-tip="${tip}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="${compact ? 8 : 11}" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})" filter="url(#glow-${uid})"/>`;
+  }).join('');
+  const leg = ms.map((m, i) =>
+    `<g transform="translate(${(W * 0.62).toFixed(1)}, ${(H * 0.25 + i * 24).toFixed(1)})">
+      <circle cx="0" cy="0" r="4.5" fill="${m.color}"/>
+      <text x="11" y="4" fill="#e8dcc8" font-size="11">${m.name}</text>
+    </g>`
+  ).join('');
+  return `<svg class="ec-svg" viewBox="0 0 ${W} ${H}">${defs}${rings}${leg}</svg>`;
+}
+
+function bindEcTooltips(root) {
+  const tip = $('ec-tip');
+  root.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mouseenter', ev => { tip.textContent = el.dataset.tip; tip.hidden = false; tip.style.left = (ev.clientX + 12) + 'px'; tip.style.top = (ev.clientY - 28) + 'px'; });
+    el.addEventListener('mousemove', ev => { tip.style.left = (ev.clientX + 12) + 'px'; tip.style.top = (ev.clientY - 28) + 'px'; });
+    el.addEventListener('mouseleave', () => { tip.hidden = true; });
+  });
+}
+
+function renderEvilCharts() {
+  const cSel = $('ec-chart-select'), canvas = $('ec-canvas'), mSel = $('ec-metric'), lBtn = $('ec-layout-btn');
+  if (!cSel || !canvas) return;
+  if (!cSel.options.length) {
+    cSel.innerHTML = EC_CHARTS.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  }
+  cSel.value = ecState.chart;
+  mSel.value = ecState.metric;
+  lBtn.textContent = ecState.layout === 'grid' ? '▢ Single Focus' : '⊞ View All 9';
+
+  const data = getEcSeries();
+  if (ecState.layout === 'grid') {
+    canvas.innerHTML = `<div class="ec-grid9">${EC_CHARTS.map((c, idx) => `
+      <div class="ec-mini ${ecState.chart === c.id ? 'active' : ''}" data-pick="${c.id}">
+        <div class="ec-mini-head"><span>${c.name}</span><small style="color:#a89882;font-weight:400">${c.sub}</small></div>
+        ${buildEvilChartSvg(c.id, data, 'g' + idx, true)}
+      </div>`).join('')}</div>`;
+    canvas.querySelectorAll('[data-pick]').forEach(card => card.addEventListener('click', () => {
+      ecState.chart = card.dataset.pick;
+      ecState.layout = 'single';
+      saveEcState();
+      renderEvilCharts();
+      notify(`Saved chart: ${EC_CHARTS.find(x => x.id === ecState.chart)?.name}`);
+    }));
+  } else {
+    const meta = EC_CHARTS.find(c => c.id === ecState.chart) || EC_CHARTS[0];
+    canvas.innerHTML = `<div class="ec-stage">
+      <div class="ec-stage-head">
+        <div><div class="ec-stage-title">${meta.name}</div><div class="ec-stage-sub">${meta.sub} · ${data.hasReal ? 'Live production data' : 'Live Price Book baseline (updates as users play)'}</div></div>
+        <span class="badge admin">Saved to Browser</span>
+      </div>
+      ${buildEvilChartSvg(meta.id, data, 'hero', false)}
+      <div class="ec-legend"><span><i class="ec-dot" style="background:#e5b45b"></i>Primary (${data.days[0]?.n1 || data.metric})</span>${data.days[0]?.n2 ? `<span><i class="ec-dot" style="background:#38bdf8"></i>Secondary (${data.days[0].n2})</span>` : ''}</div>
+    </div>`;
+  }
+  bindEcTooltips(canvas);
+}
+
+$('ec-chart-select')?.addEventListener('change', e => { ecState.chart = e.target.value; ecState.layout = 'single'; saveEcState(); renderEvilCharts(); });
+$('ec-metric')?.addEventListener('change', e => { ecState.metric = e.target.value; saveEcState(); renderEvilCharts(); });
+$('ec-layout-btn')?.addEventListener('click', () => { ecState.layout = ecState.layout === 'grid' ? 'single' : 'grid'; saveEcState(); renderEvilCharts(); });
+
+// ── THEME SWITCHER (SYSTEM / LIGHT / DARK — PERSISTENT IN LOCALSTORAGE) ──
+const THEME_KEY = 'kc-admin-theme-v1';
+const themeMq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(mode) {
+  const m = ['system', 'light', 'dark'].includes(mode) ? mode : 'system';
+  const resolved = m === 'system' ? (themeMq.matches ? 'dark' : 'light') : m;
+  document.documentElement.dataset.theme = resolved;
+  const sel = $('theme-select');
+  if (sel) sel.value = m;
+}
+applyTheme(localStorage.getItem(THEME_KEY) || 'system');
+themeMq.addEventListener?.('change', () => {
+  if ((localStorage.getItem(THEME_KEY) || 'system') === 'system') applyTheme('system');
+});
+$('theme-select')?.addEventListener('change', e => {
+  const v = e.target.value;
+  try { localStorage.setItem(THEME_KEY, v); } catch (_) {}
+  applyTheme(v);
+});
+
+loadAdmin();
+</script>
+</body>
+</html>

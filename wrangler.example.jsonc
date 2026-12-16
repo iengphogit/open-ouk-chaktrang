@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "open-ouk-chaktrang",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": [
+      "/",
+      "/index.html",
+      "/admin",
+      "/api/*",
+      "/ai/*",
+      "/deploy/*",
+      "/viewer-source/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "open-ouk-chaktrang",
+      "database_id": "YOUR_D1_DATABASE_ID"
+    }
+  ],
+  "vars": {
+    "KC_ADMIN_EMAILS": "admin@example.com",
+    "KC_ALLOWED_MODELS": "deepseek/deepseek-chat,deepseek/deepseek-v4-flash,deepseek/deepseek-v4-pro,deepseek/deepseek-reasoner",
+    "KC_CREDITS_PER_USD": "10000",
+    "KC_GOOGLE_REDIRECT_URI": "https://your-domain.example/",
+    "KC_LOCKOUT_SECONDS": "900",
+    "KC_MAX_LOGIN_ATTEMPTS": "5",
+    "KC_PLATFORM_FEE_PCT": "15.0",
+    "KC_STARTER_CREDITS": "0"
+  }
+}
