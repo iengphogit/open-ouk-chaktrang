@@ -93,3 +93,17 @@ CREATE TABLE IF NOT EXISTS wallet_transactions (
     note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ai_providers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    api_format TEXT NOT NULL DEFAULT 'openai',
+    api_key TEXT NOT NULL DEFAULT '',
+    priority INTEGER NOT NULL DEFAULT 10,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);

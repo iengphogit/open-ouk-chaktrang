@@ -385,9 +385,185 @@ function extractKieResponse(rawObj) {
   };
 }
 __name(extractKieResponse, "extractKieResponse");
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const u = new URL(origin);
+    const h = u.hostname.toLowerCase();
+    if (u.protocol === "https:") {
+      if (h === "reanai.store" || h.endsWith(".reanai.store")) return true;
+      if (h === "aistudio.google.com" || h.endsWith(".run.app")) return true;
+    }
+    if (u.protocol === "http:" && (h === "localhost" || h === "127.0.0.1")) return true;
+  } catch {
+  }
+  return false;
+}
+__name(isAllowedCorsOrigin, "isAllowedCorsOrigin");
+function corsHeadersFor(request) {
+  const origin = request.headers.get("Origin") || "";
+  if (!isAllowedCorsOrigin(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Session-Token, X-Admin-Password, X-KC-Key, X-BYOK-Key, X-BYOK-Base-Url",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+__name(corsHeadersFor, "corsHeadersFor");
+function withCors(request, resp) {
+  const ch = corsHeadersFor(request);
+  if (!Object.keys(ch).length) return resp;
+  const headers = new Headers(resp.headers);
+  for (const [k, v] of Object.entries(ch)) headers.set(k, v);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
+}
+__name(withCors, "withCors");
+function validateProviderBaseUrl(rawUrl) {
+  const cleaned = String(rawUrl || "").trim().replace(/\/+$/, "");
+  let u;
+  try {
+    u = new URL(cleaned);
+  } catch {
+    return { ok: false, error: "Invalid base_url" };
+  }
+  if (u.protocol !== "https:") return { ok: false, error: "base_url must use https://" };
+  const h = u.hostname.toLowerCase();
+  if (h === "localhost" || h === "127.0.0.1" || h === "::1" || h.endsWith(".local") || h.endsWith(".internal") || /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) {
+    return { ok: false, error: "Private/local base_url is not allowed" };
+  }
+  return { ok: true, url: cleaned };
+}
+__name(validateProviderBaseUrl, "validateProviderBaseUrl");
+function maskApiKey(k) {
+  const s = String(k || "").trim();
+  if (!s) return "";
+  if (s.length <= 10) return s.slice(0, 2) + "***";
+  return s.slice(0, 6) + "\u2026" + s.slice(-4);
+}
+__name(maskApiKey, "maskApiKey");
+function formatProviderRow(row) {
+  const k = String(row.api_key || "").trim();
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    base_url: row.base_url,
+    api_format: row.api_format || "openai",
+    priority: Number(row.priority ?? 10),
+    is_active: Boolean(row.is_active),
+    has_key: Boolean(k),
+    key_hint: maskApiKey(k),
+    notes: row.notes || "",
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
+__name(formatProviderRow, "formatProviderRow");
+async function listAiProviders(db) {
+  try {
+    const res = await db.prepare("SELECT id,slug,name,base_url,api_format,api_key,priority,is_active,notes,created_at,updated_at FROM ai_providers ORDER BY priority ASC, id ASC").all();
+    return res.results || [];
+  } catch {
+    return [];
+  }
+}
+__name(listAiProviders, "listAiProviders");
+async function callDynamicProvider(prov, modelSlug, reqPayload) {
+  const fmt = String(prov.api_format || "openai").toLowerCase();
+  const baseUrl = String(prov.base_url || "").trim().replace(/\/+$/, "");
+  const apiKey = String(prov.api_key || "").trim();
+  if (!apiKey) throw new Error(`Provider '${prov.name}' has no API key configured.`);
+  if (fmt === "kie") {
+    const msgs = reqPayload?.messages || [{ role: "user", content: "Reply OK" }];
+    const kieBody = { model: modelSlug, input: msgs, stream: false };
+    const eff = String(reqPayload?.reasoning_effort || "").trim().toLowerCase();
+    if (["none", "minimal", "low", "medium", "high"].includes(eff)) kieBody.reasoning = { effort: eff };
+    else if (modelSlug.startsWith("deepseek")) kieBody.reasoning = { effort: "none" };
+    if (!modelSlug.startsWith("deepseek")) {
+      if (reqPayload?.max_tokens) kieBody.max_output_tokens = Number(reqPayload.max_tokens);
+      if ("temperature" in (reqPayload || {})) kieBody.temperature = reqPayload.temperature;
+    }
+    const resp = await fetch(`${baseUrl}/openai/v1/responses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "User-Agent": "KhmerChess3D/1.0" },
+      body: JSON.stringify(kieBody)
+    });
+    const rawResp = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+    const parsed = parseUpstreamResponse(rawResp);
+    if (parsed?.code && parsed.code !== 200 && !parsed.choices && !parsed.output && !parsed.output_text) {
+      throw new Error(String(parsed.msg || parsed.message || `Kie.ai error ${parsed.code}`));
+    }
+    return [resp.status, extractKieResponse(parsed)];
+  }
+  if (fmt === "anthropic") {
+    const msgs = (reqPayload?.messages || []).filter((m) => m.role !== "system");
+    const sysTxt = (reqPayload?.messages || []).filter((m) => m.role === "system").map((m) => String(m.content || "")).join(" ").trim();
+    const ab = {
+      model: modelSlug,
+      max_tokens: Number(reqPayload?.max_tokens || 300),
+      messages: msgs.length ? msgs : [{ role: "user", content: "Reply OK" }]
+    };
+    if (sysTxt) ab.system = sysTxt;
+    const resp = await fetch(`${baseUrl}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "User-Agent": "KhmerChess3D/1.0" },
+      body: JSON.stringify(ab)
+    });
+    const rawResp = await resp.text();
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+    const raw = parseUpstreamResponse(rawResp);
+    const txt = (raw.content || []).filter((c) => c && typeof c === "object").map((c) => String(c.text || "")).join("");
+    const u = raw.usage || {};
+    return [resp.status, { choices: [{ message: { role: "assistant", content: txt } }], usage: { prompt_tokens: Number(u.input_tokens || 0), completion_tokens: Number(u.output_tokens || 0) } }];
+  }
+  const p = { ...reqPayload || {}, model: modelSlug };
+  if (baseUrl.includes("gateway.rayucode.com")) {
+    const thinkOff = !p.reasoning_effort || p.reasoning_effort === "none";
+    if (thinkOff) {
+      delete p.reasoning_effort;
+      p.thinking = { type: "disabled" };
+      const mt = Number(p.max_tokens || 0);
+      if (!mt || mt < 1000) p.max_tokens = 1000;
+    } else {
+      const mt = Number(p.max_tokens || 0);
+      if (!mt || mt < 8000) p.max_tokens = 8000;
+    }
+  }
+  const resp = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "User-Agent": "KhmerChess3D/1.0" },
+    body: JSON.stringify(p)
+  });
+  const rawResp = await resp.text();
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${rawResp.slice(0, 240)}`);
+  const upData = parseUpstreamResponse(rawResp);
+  try {
+    const msg = upData?.choices?.[0]?.message;
+    if (msg && !msg.content && typeof msg.reasoning_content === "string") {
+      const found = msg.reasoning_content.match(/\{[^{}]*"move"[^{}]*\}/g);
+      if (found && found.length) msg.content = found[found.length - 1];
+    }
+  } catch {
+  }
+  return [resp.status, upData];
+}
+__name(callDynamicProvider, "callDynamicProvider");
 async function callUpstreamModel(db, env, model, reqPayload) {
   const pbRow = await db.prepare("SELECT source FROM price_book WHERE model = ?").bind(model).first();
   const pbSource = (pbRow?.source || "").trim().toLowerCase();
+  const dynProviders = (await listAiProviders(db)).filter((p) => p.is_active && String(p.api_key || "").trim());
+  if (dynProviders.length) {
+    const slashIdx = model.indexOf("/");
+    const prefix = slashIdx > 0 ? model.slice(0, slashIdx).toLowerCase() : "";
+    const slugModel = slashIdx > 0 ? model.slice(slashIdx + 1) : model;
+    const directProv = dynProviders.find((p) => p.slug === prefix || (pbSource && (p.slug === pbSource || p.name.toLowerCase() === pbSource)));
+    if (directProv) {
+      return callDynamicProvider(directProv, slugModel, reqPayload);
+    }
+  }
   const isKie = model.startsWith("kie/") || !model.includes("/") || pbSource === "kie.ai";
   if (isKie) {
     const kieKey = await getProviderKey(db, "kie_api_key", (env.KC_KIE_API_KEY || "").trim());
@@ -1129,6 +1305,15 @@ var index_default = {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method.toUpperCase();
+    const isApi = path.startsWith("/api/") || path.startsWith("/ai/");
+    if (method === "OPTIONS" && isApi) {
+      return new Response(null, { status: 204, headers: corsHeadersFor(request) });
+    }
+    const resp = await handleWorkerRequest(request, env, url, path, method);
+    return isApi ? withCors(request, resp) : resp;
+  }
+};
+async function handleWorkerRequest(request, env, url, path, method) {
     const db = env.DB;
     if (method === "GET") {
       if (path === "/api/auth/google") {
@@ -1434,6 +1619,11 @@ else{window.location.replace('/');}
         const models = await getEnabledModels(db, env);
         return jsonResp({ ok: true, models });
       }
+      if (path === "/api/admin/providers") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const rows = await listAiProviders(db);
+        return jsonResp({ ok: true, providers: rows.map(formatProviderRow) });
+      }
       if (path.startsWith("/ai/") || path.startsWith("/deploy/") || path.startsWith("/viewer-source/")) {
         return jsonResp({ ok: false, error: "Forbidden" }, 403);
       }
@@ -1634,6 +1824,118 @@ else{window.location.replace('/');}
         }
         return jsonResp({ ok: true });
       }
+      if (path === "/api/admin/providers") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const now = nowIso();
+        if (Array.isArray(body.priorities)) {
+          for (const item of body.priorities) {
+            const pr = Math.max(1, Math.min(999, Math.round(Number(item?.priority || 10))));
+            if (item?.id != null) {
+              await db.prepare("UPDATE ai_providers SET priority = ?, updated_at = ? WHERE id = ?").bind(pr, now, Number(item.id)).run();
+            } else if (item?.slug) {
+              await db.prepare("UPDATE ai_providers SET priority = ?, updated_at = ? WHERE slug = ?").bind(pr, now, String(item.slug).trim().toLowerCase()).run();
+            }
+          }
+          const rows = await listAiProviders(db);
+          return jsonResp({ ok: true, providers: rows.map(formatProviderRow) });
+        }
+        const rawSlug = String(body.slug || body.name || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+        const name = String(body.name || rawSlug || "").trim().slice(0, 64);
+        if (!rawSlug || rawSlug.length < 2) return jsonResp({ ok: false, error: "Valid provider slug is required (min 2 chars)" }, 400);
+        const urlCheck = validateProviderBaseUrl(body.base_url);
+        if (!urlCheck.ok) return jsonResp({ ok: false, error: urlCheck.error }, 400);
+        const fmt = String(body.api_format || "openai").trim().toLowerCase();
+        if (!["openai", "anthropic", "gemini", "kie"].includes(fmt)) return jsonResp({ ok: false, error: "Invalid api_format" }, 400);
+        const priority = Math.max(1, Math.min(999, Math.round(Number(body.priority ?? 10))));
+        const isActive = body.is_active === false || body.is_active === 0 ? 0 : 1;
+        const notes = String(body.notes || "").trim().slice(0, 240);
+        const hasNewKey = typeof body.api_key === "string" && body.api_key.trim().length > 0;
+        const clearKey = Boolean(body.clear_key);
+        const existing = body.id != null
+          ? await db.prepare("SELECT * FROM ai_providers WHERE id = ?").bind(Number(body.id)).first()
+          : await db.prepare("SELECT * FROM ai_providers WHERE slug = ?").bind(rawSlug).first();
+        if (existing) {
+          const nextKey = clearKey ? "" : hasNewKey ? body.api_key.trim() : String(existing.api_key || "");
+          await db.prepare(
+            "UPDATE ai_providers SET slug = ?, name = ?, base_url = ?, api_format = ?, api_key = ?, priority = ?, is_active = ?, notes = ?, updated_at = ? WHERE id = ?"
+          ).bind(rawSlug, name, urlCheck.url, fmt, nextKey, priority, isActive, notes, now, existing.id).run();
+        } else {
+          await db.prepare(
+            "INSERT INTO ai_providers(slug,name,base_url,api_format,api_key,priority,is_active,notes,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
+          ).bind(rawSlug, name, urlCheck.url, fmt, hasNewKey ? body.api_key.trim() : "", priority, isActive, notes, now, now).run();
+        }
+        const saved = await db.prepare("SELECT * FROM ai_providers WHERE slug = ?").bind(rawSlug).first();
+        const rows = await listAiProviders(db);
+        return jsonResp({ ok: true, provider: saved ? formatProviderRow(saved) : null, providers: rows.map(formatProviderRow) });
+      }
+      if (path === "/api/admin/providers/toggle") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const isActive = body.is_active ? 1 : 0;
+        if (body.id != null) {
+          await db.prepare("UPDATE ai_providers SET is_active = ?, updated_at = ? WHERE id = ?").bind(isActive, nowIso(), Number(body.id)).run();
+        } else if (body.slug) {
+          await db.prepare("UPDATE ai_providers SET is_active = ?, updated_at = ? WHERE slug = ?").bind(isActive, nowIso(), String(body.slug).trim().toLowerCase()).run();
+        } else {
+          return jsonResp({ ok: false, error: "id or slug required" }, 400);
+        }
+        const rows = await listAiProviders(db);
+        return jsonResp({ ok: true, is_active: Boolean(isActive), providers: rows.map(formatProviderRow) });
+      }
+      if (path === "/api/admin/providers/delete") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        if (body.id != null) {
+          await db.prepare("DELETE FROM ai_providers WHERE id = ?").bind(Number(body.id)).run();
+        } else if (body.slug) {
+          await db.prepare("DELETE FROM ai_providers WHERE slug = ?").bind(String(body.slug).trim().toLowerCase()).run();
+        } else {
+          return jsonResp({ ok: false, error: "id or slug required" }, 400);
+        }
+        const rows = await listAiProviders(db);
+        return jsonResp({ ok: true, providers: rows.map(formatProviderRow) });
+      }
+      if (path === "/api/admin/providers/fetch_models") {
+        if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
+        const t0 = Date.now();
+        let prov = null;
+        if (body.id != null) prov = await db.prepare("SELECT * FROM ai_providers WHERE id = ?").bind(Number(body.id)).first();
+        else if (body.slug) prov = await db.prepare("SELECT * FROM ai_providers WHERE slug = ?").bind(String(body.slug).trim().toLowerCase()).first();
+        const rawUrl = String(body.base_url || prov?.base_url || "").trim();
+        const apiFormat = String(body.api_format || prov?.api_format || "openai").trim().toLowerCase();
+        const apiKey = String(body.api_key || prov?.api_key || "").trim();
+        if (apiFormat === "kie") {
+          return jsonResp({ ok: true, models: KIE_MODELS, count: KIE_MODELS.length, latency_ms: Date.now() - t0 });
+        }
+        const urlCheck = validateProviderBaseUrl(rawUrl);
+        if (!urlCheck.ok) return jsonResp({ ok: false, error: urlCheck.error }, 400);
+        if (!apiKey) return jsonResp({ ok: false, error: "API key is required to fetch models" }, 400);
+        const hdrs = { "User-Agent": "KhmerChess3D/1.0", Accept: "application/json" };
+        if (apiFormat === "anthropic") {
+          hdrs["x-api-key"] = apiKey;
+          hdrs["anthropic-version"] = "2023-06-01";
+        } else {
+          hdrs["Authorization"] = `Bearer ${apiKey}`;
+        }
+        try {
+          const resp = await fetch(`${urlCheck.url}/models`, { headers: hdrs });
+          const lat = Date.now() - t0;
+          if (!resp.ok) {
+            const errTxt = (await resp.text()).slice(0, 240);
+            return jsonResp({ ok: false, status: resp.status, latency_ms: lat, error: errTxt || `HTTP ${resp.status}` });
+          }
+          const data = await resp.json();
+          const items = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
+          const models = [];
+          for (const m of items) {
+            let mid = String(typeof m === "object" && m ? m.id || m.name || "" : m).trim();
+            if (mid.startsWith("models/")) mid = mid.slice(7);
+            if (mid && !models.includes(mid)) models.push(mid);
+          }
+          models.sort();
+          return jsonResp({ ok: true, status: resp.status, latency_ms: lat, count: models.length, models: models.slice(0, 200) });
+        } catch (e) {
+          return jsonResp({ ok: false, status: 0, latency_ms: Date.now() - t0, error: e?.message || String(e) });
+        }
+      }
       if (path === "/api/admin/stock") {
         if (!await checkAdmin(request, db, env)) return jsonResp({ ok: false, error: "Unauthorized" }, 401);
         const kind = String(body.kind || "in").trim().toLowerCase();
@@ -1798,8 +2100,7 @@ else{window.location.replace('/');}
       return jsonResp({ ok: false, error: "Unknown endpoint" }, 404);
     }
     return env.ASSETS.fetch(request);
-  }
-};
+}
 export {
   index_default as default
 };
