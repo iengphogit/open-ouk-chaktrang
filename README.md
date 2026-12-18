@@ -2,6 +2,8 @@
 
 Interactive **3D Ouk Chaktrang (Khmer Chess)** web application powered by Three.js and a Cloudflare Workers + D1 backend.
 
+> **New to Khmer Chess?** Read the full bilingual **[Rules, Piece Values, 8-Level Rank Ladder & Creator Guide (docs/TUTORIAL.md)](./docs/TUTORIAL.md)** — also available in-app via the **`?`** button!
+
 ## Features
 
 - **Authentic 3D Ouk Chaktrang Board & Rules**
