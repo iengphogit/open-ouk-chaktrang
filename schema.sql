@@ -107,3 +107,15 @@ CREATE TABLE IF NOT EXISTS ai_providers (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS site_visits_country (
+    country TEXT PRIMARY KEY,
+    visits INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS site_visits_daily (
+    day TEXT PRIMARY KEY,
+    visits INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
